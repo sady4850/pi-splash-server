@@ -72,6 +72,7 @@ In Pi:
 /splash use            switch to a Splash server started outside Pi
 /splash bench [--long] measure speed and memory use on the running server
 /splash bench share    open a prefilled GitHub issue with the last bench report
+/splash bench compare  compare the last two bench reports (or two named JSON files)
 /splash stop           stop the server
 /splash log            last lines of the server log
 /splash install        install the runtime (M1/M2 directly, M3+ via a brew line in the editor)
@@ -110,8 +111,18 @@ are, unless the first message is a few words long.
 
 `/splash bench` measures prompt processing, cache reuse, decode speed and memory
 use for any model started with `/splash start <repo or repo:QUANT>`. Close other
-heavy apps and allow a few minutes, or longer with `--long` for a 32K prompt
-if the context allows it.
+heavy apps, plug in, and allow about 4 minutes, or longer with `--long` for a
+32K prompt if the context allows it.
+
+Decode with a draft model shows as `38.5 tok/s = 17.6 cycles/s × 2.19
+tok/cycle`: how many verify cycles the engine runs per second, times how many
+tokens each cycle yields. The first moves with the engine, the second with how
+well the draft guesses. The last test repeats the 1K prefill; if it runs 5% or
+more slower than at the start, the report says the Mac may be throttling.
+
+To check an update, run `/splash bench` before and after it, then
+`/splash bench compare`. Each test that ran more than once shows `within
+noise` when the run ranges overlap and `better` or `worse` when they do not.
 
 To share the result, run `/splash bench share`. It opens a
 [bench report issue](https://github.com/sady4850/pi-splash-server/issues/new?template=bench.yml)

@@ -237,15 +237,16 @@ test("bench median and range", async () => {
 test("bench report aligns one line per test", async () => {
   const { benchReport } = await import("../src/bench-report.ts");
   const req = (test: string, o: any) => ({ test, promptTokens: 1000, completionTokens: 1, cachedTokens: 0, ttftMs: 6850,
-    timings: { prompt_per_second: 147.8 }, latency: {}, draftAcceptance: null, ...o });
+    timings: { prompt_per_second: 147.8 }, latency: {}, draftAcceptance: null, draftCycles: null, ...o });
   const requests = [
     req("prefill 1K", { timings: { prompt_per_second: 145.1 } }),
     req("prefill 1K", {}),
     req("prefill 1K", { cachedTokens: 16 }),
     req("prefill 8K", { promptTokens: 8181, ttftMs: 49750, timings: { prompt_per_second: 164.4 } }),
     req("replay 8K", { promptTokens: 8181, cachedTokens: 8160, ttftMs: 440, timings: { prompt_per_second: 48 } }),
-    req("code", { promptTokens: 383, completionTokens: 256, timings: { predicted_per_second: 39.6 }, draftAcceptance: 0.774 }),
-    req("prose", { promptTokens: 60, completionTokens: 256, timings: { predicted_per_second: 22 }, draftAcceptance: null }),
+    req("code", { promptTokens: 383, completionTokens: 256, timings: { predicted_per_second: 39.6, draft_n_accepted: 216 }, draftAcceptance: 0.774, draftCycles: 100 }),
+    req("prose", { promptTokens: 60, completionTokens: 256, timings: { predicted_per_second: 22 }, draftAcceptance: 0.37 }),
+    req("check 1K", { timings: { prompt_per_second: 139 } }),
   ];
   const report = benchReport({ benchVersion: 1, durationMs: 141_000, long: false, requests, counts: [],
     environment: { packageVersion: "0.1.2", chip: "Apple M1 Pro", memoryGB: 32, macos: "27.2.1", runtime: "splash-m1",
@@ -258,12 +259,14 @@ test("bench report aligns one line per test", async () => {
     "Model:   org/m, 64K context",
     "Flags:   --max-memory 21G",
     "",
-    "Prefill 1K    147.8 tok/s   TTFT   6.85 s   1000 tok, 3 runs: 145.1-147.8, cache hit in run #3",
-    "Prefill 8K    164.4 tok/s   TTFT  49.75 s   8181 tok",
-    "Replay 8K                   TTFT   0.44 s   8160 of 8181 tok cached",
-    "Decode code    39.6 tok/s   draft     77%   256 tok",
-    "Decode prose   22.0 tok/s   draft       -   256 tok",
+    "Prefill 1K    147.8 tok/s   TTFT  6.85 s   1000 tok, 3 runs: 145.1-147.8, cache hit in run #3",
+    "Prefill 8K    164.4 tok/s   TTFT 49.75 s   8181 tok",
+    "Replay 8K                   TTFT  0.44 s   8160 of 8181 tok cached",
+    "Decode code    39.6 tok/s   = 12.5 cycles/s × 3.16 tok/cycle   256 tok",
+    "Decode prose   22.0 tok/s   draft 37%                          256 tok",
+    "Check 1K      139.0 tok/s   TTFT  6.85 s   1000 tok, 6% slower than Prefill 1K",
     "",
+    "Check 1K ran 6% slower than Prefill 1K at the start: the Mac may be throttling (heat or power). Let it cool, plug in, and run again before comparing.",
     "Memory: swap 0.9 -> 0.9 GB, free 24% -> 18%. Took 2 min 21 s.",
   ].join("\n"));
 });
@@ -311,14 +314,89 @@ test("bench response preserves server timings, cache hits and optional draft cou
     predicted_per_second: 20, cache_n: 8176, draft_n: 100, draft_n_accepted: 75 };
   const latency = { ttft_ms: 0, wall_ms: 6500, start_to_first_token_ms: 85, first_token_to_done_ms: 6415 };
   assert.deepEqual(parseMeasurement({ usage, timings, metrics: { request_latency: latency } }), {
-    promptTokens: 8192, completionTokens: 128, cachedTokens: 8176, ttftMs: 0, timings, latency, draftAcceptance: 0.75,
+    promptTokens: 8192, completionTokens: 128, cachedTokens: 8176, ttftMs: 0, timings, latency, draftAcceptance: 0.75, draftCycles: null,
   });
+  const speculation = { drafted_tokens: 100, accepted_draft_tokens: 75, cycles: 40 };
+  assert.equal(parseMeasurement({ usage, timings, metrics: { request_latency: latency, speculation } }).draftCycles, 40);
   const plain = parseMeasurement({ usage: { ...usage, prompt_tokens_details: { cached_tokens: 0 } },
     timings: { predicted_per_second: 9 }, metrics: { request_latency: { wall_ms: 120 } } });
   assert.equal(plain.ttftMs, 120);
   assert.equal(plain.draftAcceptance, null);
   assert.equal(plain.cachedTokens, 0);
   assert.equal(plain.timings.draft_n, undefined);
+  assert.equal(plain.draftCycles, null);
+});
+
+test("bench compare: shared tests, run ranges, setup changes, throttling", async () => {
+  const { benchCompare } = await import("../src/bench-report.ts");
+  const env = { chip: "Apple M1 Pro", memoryGB: 32, macos: "27.2.1", runtime: "splash-m1", runtimeVersion: "1.7.3-m1",
+    model: "org/m", context: 65536, flags: "--language-only", power: "AC", lowPower: false };
+  const prefill = (test: string, speeds: number[]) => speeds.map(v => ({ test, ttftMs: 1000, timings: { prompt_per_second: v } }));
+  const decode = (speeds: number[], cycles?: number) => speeds.map(v => ({ test: "code", ttftMs: 500,
+    timings: { predicted_per_second: v, draft_n_accepted: 120 }, draftCycles: cycles ?? null }));
+  const a = { startedAt: "2026-11-27T09:26:07.769Z", environment: env, requests: [
+    ...prefill("prefill 1K", [147, 148, 146]), ...prefill("prefill 8K", [164, 165, 163]), ...decode([39.6, 39.4, 39.8]),
+    ...prefill("check 1K", [146]) ] } as any;
+  const b = { startedAt: "2026-11-28T22:37:22.071Z", environment: { ...env, runtimeVersion: "1.7.4-m1", power: "battery" }, requests: [
+    ...prefill("prefill 1K", [145, 147, 146]), ...prefill("prefill 8K", [155, 154, 156]), ...decode([39.5, 39.7, 39.9], 100),
+    ...prefill("prefill 32K", [140]), ...prefill("check 1K", [130]) ] } as any;
+  assert.equal(benchCompare(a, b), [
+    "A: 2026-11-27 09:26 UTC, splash-m1 1.7.3-m1",
+    "B: 2026-11-28 22:37 UTC, splash-m1 1.7.4-m1",
+    "Changed: runtime splash-m1 1.7.3-m1 -> splash-m1 1.7.4-m1; power AC -> battery; 32K prefill skipped -> ran",
+    "",
+    "                        A      B  change",
+    "Prefill 1K, tok/s   147.0  146.0     -1%   within noise",
+    "Prefill 8K, tok/s   164.0  155.0     -5%   worse",
+    "Decode code, tok/s   39.6   39.7     +0%   within noise",
+    "",
+    "B: Check 1K ran 11% slower than at the start, so B may be throttled.",
+    "",
+    "within noise: the run ranges overlap. better/worse: they do not.",
+  ].join("\n"));
+});
+
+test("bench compare edge cases: zero base, early stop, v1 vs v2, draft acceptance without cycles", async () => {
+  const { benchCompare } = await import("../src/bench-report.ts");
+  const env = { chip: "Apple M1 Pro", gpuCores: 16, memoryGB: 32, macos: "27.2.1", runtime: "splash-m1", runtimeVersion: "1.7.3-m1",
+    model: "org/m", context: 65536, flags: "", power: "AC", lowPower: false, packageVersion: "0.1.6" };
+  const run = (test: string, o: any) => ({ test, ttftMs: 1000, draftAcceptance: null, draftCycles: null, ...o, timings: o.timings ?? {} });
+  const a = { benchVersion: 1, startedAt: "2026-11-27T09:26:07.769Z", environment: env, requests: [
+    run("prefill 1K", { timings: { prompt_per_second: 0 } }), run("prefill 1K", { timings: { prompt_per_second: 0 } }),
+    run("replay 8K", { ttftMs: null }),
+    ...[0.8, 0.79, 0.81].map(d => run("code", { timings: { predicted_per_second: 39 }, draftAcceptance: d })) ] } as any;
+  const b = { benchVersion: 2, startedAt: "2026-11-28T22:37:22.071Z", environment: { ...env, gpuCores: 14, packageVersion: "0.1.7" },
+    error: "prose: aborted", requests: [
+    run("prefill 1K", { timings: { prompt_per_second: 140 } }), run("prefill 1K", { timings: { prompt_per_second: 141 } }),
+    run("prefill 1K", { timings: { prompt_per_second: 142 } }),
+    ...[0.7, 0.71].map(d => run("code", { timings: { predicted_per_second: 37, draft_n_accepted: 100 }, draftAcceptance: d, draftCycles: 50 })) ] } as any;
+  const out = benchCompare(a, b);
+  assert.match(out, /Changed: Mac Apple M1 Pro 16-core GPU 32 GB -> Apple M1 Pro 14-core GPU 32 GB; pi-splash-server 0\.1\.6 -> 0\.1\.7; bench v1 -> v2 \(different tests and order\)/);
+  assert.match(out, /Prefill 1K, tok\/s +0\.0 +141\.0 +n\/a +better \(2 vs 3 runs\)/);
+  assert.doesNotMatch(out, /Replay 8K/);
+  assert.match(out, /Decode code, tok\/s +39\.0 +37\.0 +-5% +worse \(3 vs 2 runs\)/);
+  assert.match(out, /Decode code, draft % +80 +71 +-12% +worse \(3 vs 2 runs\)/);
+  assert.doesNotMatch(out, /cycles\/s/);
+  assert.match(out, /B stopped early: prose: aborted/);
+});
+
+test("bench decode split: odd runs use the median run, even runs and missing speeds", async () => {
+  const { benchReport, splitArgs, isBenchResult } = await import("../src/bench-report.ts");
+  const env = { chip: "Apple M1 Pro", memoryGB: 32, macos: "27.2.1", runtime: "splash-m1", model: "org/m", context: 65536, flags: "", flagsSource: "start" };
+  const code = (speed: number | undefined, accepted: number, cycles: number) => ({ test: "code", completionTokens: 256, ttftMs: 1,
+    timings: { predicted_per_second: speed, draft_n_accepted: accepted }, draftAcceptance: 0.7, draftCycles: cycles });
+  const line = (runs: any[]) => benchReport({ benchVersion: 2, durationMs: 0, requests: runs, environment: env, before: {}, after: {} } as any)
+    .split("\n").find(l => l.startsWith("Decode code"))!;
+  assert.match(line([code(20, 100, 100), code(40, 100, 50), code(30, 150, 50)]), /^Decode code +30\.0 tok\/s += 7\.50 cycles\/s × 4\.00 tok\/cycle/);
+  assert.match(line([code(20, 100, 100), code(40, 100, 50)]), /^Decode code +30\.0 tok\/s +≈ 11\.7 cycles\/s × 2\.50 tok\/cycle/);
+  assert.match(line([code(undefined, 100, 100), code(30, 100, 100)]), /draft 70%/);
+  assert.deepEqual(splitArgs(` "./bench runs/a.json"  'b c.json' d.json`), ["./bench runs/a.json", "b c.json", "d.json"]);
+  assert.equal(isBenchResult({}), false);
+  const valid = { startedAt: "x", requests: [{ test: "code", timings: {} }], environment: { chip: "Apple M1", model: "m", context: 4096 } };
+  assert.equal(isBenchResult(valid), true);
+  assert.equal(isBenchResult({ ...valid, environment: { chip: "Apple M1", model: "m" } }), false);
+  assert.equal(isBenchResult({ ...valid, requests: [null] }), false);
+  assert.equal(isBenchResult({ ...valid, requests: [{ test: "code" }] }), false);
 });
 
 test("bench extracts serve flags and removes private values", async () => {

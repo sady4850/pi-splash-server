@@ -1,9 +1,10 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import { runBench } from "../src/bench.ts";
-import { benchReport, shareUrl } from "../src/bench-report.ts";
+import { benchCompare, benchReport, isBenchResult, shareUrl, splitArgs } from "../src/bench-report.ts";
 import { loadCatalog, startCompletions } from "../src/catalog.ts";
 import { detectMac, macosWarning, runtimeFor } from "../src/mac.ts";
 import { DRAFT_GB, loadEntries, recommend, diskWarnings, isDownloaded } from "../src/recommend.ts";
@@ -258,7 +259,7 @@ export default async function (pi: ExtensionAPI) {
     const p = port();
     const progress = (text: string) => ctx.ui.setStatus("splash", `splash: bench ${text}`);
     try {
-      const { result, filename } = await runBench(p, long, signal, launcher, progress);
+      const { result, filename } = await runBench(p, long, signal, launcher, progress, (text) => ctx.ui.notify(text, "info"));
       const share = result.error ? "" : "\nShare: /splash bench share opens a prefilled GitHub issue, you check it and submit";
       ctx.ui.notify(`${benchReport(result)}\nJSON: ~/.pi/agent/splash/${filename}${share}`, result.error ? "error" : "info");
     } catch (e) {
@@ -269,12 +270,46 @@ export default async function (pi: ExtensionAPI) {
     }
   }
 
-  function shareCmd(ctx: any) {
-    let files: string[] = [];
+  function benchFiles() {
     try {
-      files = readdirSync(STATE_DIR);
-    } catch {}
-    const latest = files.filter((f) => /^bench-.*\.json$/.test(f)).sort().pop();
+      return readdirSync(STATE_DIR).filter((f) => /^bench-.*\.json$/.test(f)).sort();
+    } catch (e: any) {
+      if (e?.code === "ENOENT") return [];
+      throw new Error(`Could not list ~/.pi/agent/splash: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  function compareCmd(names: string[], ctx: any) {
+    let files: string[];
+    try {
+      files = names.length ? [] : benchFiles();
+    } catch (e) {
+      return ctx.ui.notify((e as Error).message, "error");
+    }
+    const pair = names.length ? names : files.slice(-2);
+    if (pair.length !== 2) return ctx.ui.notify("Compare needs two bench results. Run /splash bench twice, or name two files: /splash bench compare <A.json> <B.json>", "error");
+    const results: any[] = [];
+    for (const name of pair) {
+      const path = name.includes("/") ? resolve(name.replace(/^~(?=\/)/, homedir())) : join(STATE_DIR, name);
+      let result: unknown;
+      try {
+        result = JSON.parse(readFileSync(path, "utf8"));
+      } catch (e) {
+        return ctx.ui.notify(`Could not read bench result ${path}: ${e instanceof Error ? e.message : String(e)}`, "error");
+      }
+      if (!isBenchResult(result)) return ctx.ui.notify(`${path} is not a /splash bench result.`, "error");
+      results.push(result);
+    }
+    ctx.ui.notify(`${benchCompare(results[0], results[1])}\nA: ${pair[0]}\nB: ${pair[1]}`, "info");
+  }
+
+  function shareCmd(ctx: any) {
+    let latest: string | undefined;
+    try {
+      latest = benchFiles().pop();
+    } catch (e) {
+      return ctx.ui.notify((e as Error).message, "error");
+    }
     if (!latest) return ctx.ui.notify("No bench results yet. Run /splash bench first.", "error");
     const url = shareUrl(JSON.parse(readFileSync(join(STATE_DIR, latest), "utf8")));
     execFile("/usr/bin/open", [url], (e) => {
@@ -502,7 +537,7 @@ export default async function (pi: ExtensionAPI) {
   });
 
   pi.registerCommand("splash", {
-    description: "Local Splash server: status, doctor, start [model], bench [--long | share], stop, use, log, install, update",
+    description: "Local Splash server: status, doctor, start [model], bench [--long | share | compare], stop, use, log, install, update",
     getArgumentCompletions: (prefix: string) => {
       const start = /^\s*start(?:\s+(\S*))?$/.exec(prefix);
       if (start) {
@@ -510,7 +545,7 @@ export default async function (pi: ExtensionAPI) {
         const items = startCompletions(start[1] ?? "", loadCatalog(), recommend(mac).pick, (m) => isDownloaded(m));
         return items.length ? items : null;
       }
-      const items = ["doctor", "start", "bench", "bench --long", "bench share", "stop", "use", "log", "install", "update"].filter((s) => s.startsWith(prefix)).map((s) => ({ value: s === "start" ? "start " : s, label: s }));
+      const items = ["doctor", "start", "bench", "bench --long", "bench share", "bench compare", "stop", "use", "log", "install", "update"].filter((s) => s.startsWith(prefix)).map((s) => ({ value: s === "start" ? "start " : s, label: s }));
       return items.length ? items : null;
     },
     handler: async (args: string, ctx: any) => {
@@ -524,7 +559,8 @@ export default async function (pi: ExtensionAPI) {
           return startCmd(rest[0], ctx);
         case "bench": {
           if (rest.length === 1 && rest[0] === "share") return shareCmd(ctx);
-          if (rest.length && !(rest.length === 1 && rest[0] === "--long")) return ctx.ui.notify("Usage: /splash bench [--long | share]", "error");
+          if (rest[0] === "compare") return compareCmd(splitArgs((args ?? "").trim().replace(/^bench\s+compare\b/, "")), ctx);
+          if (rest.length && !(rest.length === 1 && rest[0] === "--long")) return ctx.ui.notify("Usage: /splash bench [--long | share | compare [A.json B.json]]", "error");
           if (bench) return ctx.ui.notify("A Splash bench is already running.", "info");
           const abort = new AbortController();
           bench = { abort, done: benchmark(rest[0] === "--long", ctx, abort.signal) };

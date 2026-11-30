@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { environment, memorySample, type BenchEnvironment, type MemorySample } from "./bench-env.ts";
 import { probe, STATE_DIR } from "./server.ts";
 
-export const BENCH_VERSION = 1;
+export const BENCH_VERSION = 2;
 
 const code = `Rewrite this TypeScript function with clearer names and add input validation. Answer only with code.
 
@@ -81,15 +81,17 @@ export function parseMeasurement(response: any) {
   const latency = numericFields(response.metrics?.request_latency);
   const timings = numericFields(response.timings);
   const cached = usage.prompt_tokens_details?.cached_tokens;
+  const cycles = response.metrics?.speculation?.cycles;
   return {
     promptTokens: Number(usage.prompt_tokens), completionTokens: Number(usage.completion_tokens),
     cachedTokens: Number.isFinite(cached) ? Number(cached) : null, ttftMs: latency.ttft_ms ?? latency.wall_ms ?? null,
     timings, latency,
     draftAcceptance: timings.draft_n > 0 && timings.draft_n_accepted != null ? timings.draft_n_accepted / timings.draft_n : null,
+    draftCycles: Number.isFinite(cycles) && cycles > 0 ? Number(cycles) : null,
   };
 }
 
-type Group = "warm-up" | "prefill 1K" | "prefill 8K" | "replay 8K" | "code" | "prose" | "prefill 32K";
+type Group = "warm-up" | "prefill 1K" | "prefill 8K" | "replay 8K" | "code" | "prose" | "prefill 32K" | "check 1K";
 export type BenchRequest = { test: Group } & ReturnType<typeof parseMeasurement>;
 export type BenchResult = {
   benchVersion: number; startedAt: string; durationMs: number; long: boolean; environment: BenchEnvironment;
@@ -100,6 +102,7 @@ export type BenchResult = {
 type Message = { role: string; content: string };
 type Launcher = { name: string; path: string | null };
 type Progress = (step: string) => void;
+type Notice = (text: string) => void;
 
 async function workloads(port: number, model: string, signal: AbortSignal, progress: Progress, result: BenchResult) {
   const { context } = result.environment;
@@ -115,7 +118,7 @@ async function workloads(port: number, model: string, signal: AbortSignal, progr
 
   function begin(group: Group) {
     test = group;
-    progress(`${++step}/${long ? 13 : 12} ${test}`);
+    progress(`${++step}/${long ? 16 : 15} ${test}`);
   }
 
   async function post(messages: Message[], maxTokens?: number) {
@@ -151,7 +154,8 @@ async function workloads(port: number, model: string, signal: AbortSignal, progr
     begin("warm-up");
     await post([user("Hi")], 1);
     for (let i = 0; i < 3; i++) await prefill("prefill 1K", 1024);
-    const messages = await prefill("prefill 8K", 8192);
+    let messages: Message[] = [];
+    for (let i = 0; i < 3; i++) messages = await prefill("prefill 8K", 8192);
     begin("replay 8K");
     await measure(messages, 1);
     for (const group of ["code", "prose"] as const) {
@@ -161,12 +165,13 @@ async function workloads(port: number, model: string, signal: AbortSignal, progr
       }
     }
     if (long) await prefill("prefill 32K", 32768);
+    await prefill("check 1K", 1024);
   } catch (e) {
     result.error = `${test}: ${signal.aborted ? "aborted" : e instanceof Error ? e.message : String(e)}`;
   }
 }
 
-export async function runBench(port: number, long: boolean, signal: AbortSignal, launcher: () => Launcher, progress: Progress) {
+export async function runBench(port: number, long: boolean, signal: AbortSignal, launcher: () => Launcher, progress: Progress, notice: Notice = () => {}) {
   const start = new Date();
   progress("checking server");
   const served = await probe(port, signal);
@@ -174,6 +179,8 @@ export async function runBench(port: number, long: boolean, signal: AbortSignal,
   if (!served) throw new Error(`No Splash server on port ${port}. Start one: /splash start`);
   progress("collecting environment");
   const env = await environment(port, launcher(), served);
+  if (env.power === "battery") notice("Splash bench: the Mac is on battery, so the numbers may be lower than on power. Plug in to compare runs.");
+  if (env.lowPower) notice("Splash bench: Low Power Mode is on, so the numbers will be lower. Turn it off to compare runs.");
   const before = await memorySample();
   const result: BenchResult = {
     benchVersion: BENCH_VERSION, startedAt: start.toISOString(), durationMs: 0, long,
