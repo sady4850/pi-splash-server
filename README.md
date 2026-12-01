@@ -1,9 +1,9 @@
 # pi-splash-server
 
 Run a local [Splash](https://github.com/incoai/splash) server from inside
-[Pi](https://pi.dev), with the model and flags picked for your Mac. On M1/M2 it
-drives [splash-m1](https://github.com/paperniuk/splash), on M3 and newer
-official Splash.
+[Pi](https://pi.dev) or [omp](#omp), with the model and flags picked for your
+Mac. On M1/M2 it drives [splash-m1](https://github.com/paperniuk/splash), on
+M3 and newer official Splash.
 
 ![/splash start in Pi on an M1 Pro: pick a quant, the server loads in the background, the session switches to it](https://raw.githubusercontent.com/sady4850/pi-splash-server/main/media/demo.gif)
 
