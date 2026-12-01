@@ -70,7 +70,7 @@ First table, Qwen3.8-27B (from docs/quants.md and the splash-m1 README):
 | --- | --- | --- | --- |
 | 64 GB+ | `unsloth/Qwen3.8-27B-GGUF:UD-Q5_K_S` | none | closeness M1 Pro; speed M1 Pro, M2 Max |
 | 36 GB+ | `unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M` | none | closeness M1 Pro; speed M1 Pro, M2 Max |
-| 32 GB | `mlx-community/Qwen3.8-27B-GPTQ-4bit` | `--language-only --max-context 64K --max-memory 21G` | measured M1 Pro 32 GB, Pi tasks 4/4 |
+| 32 GB | `mlx-community/Qwen3.8-27B-GPTQ-4bit` | `--language-only --max-memory 21G` | measured M1 Pro 32 GB, Pi tasks 4/4 |
 | 24 GB | `ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF:IQ3_S` | `--language-only` | closeness measured; fit on 24 GB not verified |
 | 16 GB | `prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0` | `--language-only`, needs `iogpu.wired_limit_mb` | splash-m1 README, capped run |
 

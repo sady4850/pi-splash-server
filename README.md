@@ -85,9 +85,11 @@ which one is recommended for which memory, what is already downloaded, and
 how each trades closeness to bf16 against speed (numbers in
 [quants.md](https://github.com/paperniuk/splash/blob/m1/docs/quants.md)). If
 Splash serves a different model, `/splash start <model>` asks before switching
-to it. Models from the list start
-with `--language-only` (no vision weights); the memory flags in the table below
-apply only to the model recommended for your Mac.
+to it. The recommended model uses the flags in your Mac's row below. Other
+listed models start with `--language-only` (no vision weights) and, if your
+row has `--max-memory`, with that budget too. Splash fits as much context as
+the budget holds (about 90K tokens on a 32 GB M1 Pro with either MLX 4-bit
+model).
 
 `start` and `use` switch the session to the Splash model; `/model` switches
 back, the server keeps running. When files are missing, `start` says how much
@@ -139,7 +141,7 @@ Qwen3.8-27B, by memory:
 | --- | --- | --- |
 | 64 GB+ | `unsloth/Qwen3.8-27B-GGUF:UD-Q5_K_S` | |
 | 36 GB+ | `unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M` | |
-| 32 GB | `mlx-community/Qwen3.8-27B-GPTQ-4bit` | `--language-only --max-context 64K --max-memory 21G` |
+| 32 GB | `mlx-community/Qwen3.8-27B-GPTQ-4bit` | `--language-only --max-memory 21G` |
 | 24 GB | `ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF:IQ3_S` | `--language-only` |
 | 16 GB | `prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0` | `--language-only` |
 

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { CatalogModel } from "./catalog.ts";
 import type { Mac } from "./mac.ts";
 import { runtimeFor } from "./mac.ts";
 
@@ -26,6 +27,15 @@ export function recommend(mac: Pick<Mac, "family" | "memoryGB">, entries = loadE
     .filter((e) => runtime && e.runtimes.includes(runtime) && e.minMemoryGB <= mac.memoryGB)
     .sort((a, b) => b.minMemoryGB - a.minMemoryGB);
   return { runtime, pick: fitting[0] ?? null, smaller: fitting[1] ?? null };
+}
+
+export function startFlags(model: string, pick: Entry | null, catalog: CatalogModel[]): string[] {
+  if (model === pick?.model) return pick.flags;
+  if (!catalog.some((m) => m.model === model)) return [];
+  const flags = pick?.flags ?? [];
+  const memory = flags.indexOf("--max-memory");
+  if (memory >= 0 && flags[memory + 1]) return ["--language-only", "--max-memory", flags[memory + 1]];
+  return ["--language-only"];
 }
 
 export const SPLASH_FREE_GB = 10.7;

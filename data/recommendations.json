@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-24",
+  "updated": "2026-12-01",
   "source": "https://github.com/paperniuk/splash/blob/m1/docs/quants.md",
   "entries": [
     {
@@ -37,8 +37,6 @@
       "model": "mlx-community/Qwen3.8-27B-GPTQ-4bit",
       "flags": [
         "--language-only",
-        "--max-context",
-        "64K",
         "--max-memory",
         "21G"
       ],

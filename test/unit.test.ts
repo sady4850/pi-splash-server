@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { macosWarning, parseFamily, runtimeFor } from "../src/mac.ts";
-import { recommend, diskWarnings } from "../src/recommend.ts";
+import { loadCatalog } from "../src/catalog.ts";
+import { recommend, diskWarnings, startFlags } from "../src/recommend.ts";
 import { parseModels, servesModel, parseLaterSystem, startedByUs, describe, lastLine, switchModel } from "../src/server.ts";
 import { providerConfig, providerName } from "../src/provider.ts";
 
@@ -23,6 +24,19 @@ test("tier pick", () => {
   assert.equal(recommend({ family: 4, memoryGB: 16 }).pick, null);
   assert.equal(recommend({ family: 1, memoryGB: 8 }).pick, null);
   assert.equal(recommend({ family: null, memoryGB: 64 }).pick, null);
+});
+
+test("start flags use the Mac's memory budget for catalog models", () => {
+  const catalog = loadCatalog();
+  const pick32 = recommend({ family: 1, memoryGB: 32 }).pick;
+  const pick64 = recommend({ family: 1, memoryGB: 64 }).pick;
+  const mlx4 = "mlx-community/Qwen3.8-27B-4bit";
+  assert.deepEqual(startFlags("mlx-community/Qwen3.8-27B-GPTQ-4bit", pick32, catalog), ["--language-only", "--max-memory", "21G"]);
+  assert.deepEqual(startFlags(mlx4, pick32, catalog), ["--language-only", "--max-memory", "21G"]);
+  assert.deepEqual(startFlags(mlx4, pick64, catalog), ["--language-only"]);
+  assert.ok(pick64);
+  assert.deepEqual(startFlags(pick64.model, pick64, catalog), []);
+  assert.deepEqual(startFlags("org/unknown", pick32, catalog), []);
 });
 
 test("disk warnings", () => {
@@ -304,7 +318,7 @@ test("bench share url prefills the issue form", async () => {
 });
 
 test("start completions: pick first, then nearest bigger, nearer smaller, other models last", async () => {
-  const { loadCatalog, startCompletions } = await import("../src/catalog.ts");
+  const { startCompletions } = await import("../src/catalog.ts");
   const { loadEntries, recommend } = await import("../src/recommend.ts");
   const catalog = loadCatalog();
   for (const e of loadEntries()) assert.ok(catalog.some((m) => m.model === e.model), e.model);

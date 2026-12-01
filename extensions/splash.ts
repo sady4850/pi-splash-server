@@ -7,7 +7,7 @@ import { runBench } from "../src/bench.ts";
 import { benchCompare, benchReport, isBenchResult, shareUrl, splitArgs } from "../src/bench-report.ts";
 import { loadCatalog, startCompletions } from "../src/catalog.ts";
 import { detectMac, macosWarning, runtimeFor } from "../src/mac.ts";
-import { DRAFT_GB, loadEntries, recommend, diskWarnings, isDownloaded } from "../src/recommend.ts";
+import { DRAFT_GB, loadEntries, recommend, diskWarnings, isDownloaded, startFlags } from "../src/recommend.ts";
 import { bytes, bytesOnDisk, downloadLabel, downloadLines, downloadNotice, gb, planDownload } from "../src/download.ts";
 import { downloadProgress } from "../src/netbytes.ts";
 import { providerConfig, providerName } from "../src/provider.ts";
@@ -183,7 +183,7 @@ export default async function (pi: ExtensionAPI) {
       ctx.ui.notify("No model given and none recommended for this Mac.", "error");
       return;
     }
-    const flags = c.flags ?? (chosen === pick?.model ? pick.flags : loadCatalog().some((m) => m.model === chosen) ? ["--language-only"] : []);
+    const flags = c.flags ?? startFlags(chosen, pick, loadCatalog());
     if (!(await confirmDownload(chosen, flags, ctx))) {
       ctx.ui.notify("Not started.", "info");
       return;
@@ -248,7 +248,7 @@ export default async function (pi: ExtensionAPI) {
     try {
       if (model) {
         const draft = draftFor(model);
-        const f = flags ?? config().flags ?? recommend(detectMac()).pick?.flags ?? [];
+        const f = flags ?? config().flags ?? startFlags(model, recommend(detectMac()).pick, loadCatalog());
         const plan = await planDownload(model, draft, f.includes("--language-only")).catch(() => null);
         const missing = plan ? bytes(plan.flatMap((r) => r.missing)) : null;
         if (abort.signal.aborted) return;
