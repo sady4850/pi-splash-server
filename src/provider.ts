@@ -7,7 +7,11 @@ export function providerName(port: number) {
   return port === DEFAULT_PORT ? "splash" : `splash-${port}`;
 }
 
-export function providerConfig(port: number, served: ServedModel, env = process.env) {
+export function providerConfig(port: number, served: ServedModel, env = process.env, omp = process.title === "omp") {
+  const compat = {
+    ...(omp ? { thinkingFormat: "qwen-chat-template" } : {}),
+    ...(served.laterSystem ? { supportsMidConvoSystemMessages: true } : {}),
+  };
   const input = served.inputModalities.includes("image") ? ["text", "image"] : ["text"];
   return {
     name: `Splash (local, port ${port})`,
@@ -19,12 +23,12 @@ export function providerConfig(port: number, served: ServedModel, env = process.
         id: served.id,
         name: served.id,
         reasoning: true,
-        thinkingLevelMap: { off: "none" },
+        thinkingLevelMap: { off: "none", minimal: null, high: null, xhigh: "xhigh" },
         input,
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: served.context,
         maxTokens: RESPONSE_TOKENS,
-        ...(served.laterSystem ? { compat: { supportsMidConvoSystemMessages: true } } : {}),
+        ...(Object.keys(compat).length ? { compat } : {}),
       },
     ],
   };

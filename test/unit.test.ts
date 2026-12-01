@@ -101,6 +101,8 @@ test("provider from live 1.7.1-m1 fixtures", () => {
   assert.deepEqual(m.input, ["text"]);
   assert.equal(m.reasoning, true);
   assert.deepEqual(m.compat, { supportsMidConvoSystemMessages: true });
+  const omp = providerConfig(8000, served, {}, true).models[0] as any;
+  assert.deepEqual(omp.compat, { thinkingFormat: "qwen-chat-template", supportsMidConvoSystemMessages: true });
 });
 
 test("macOS version", () => {
@@ -126,7 +128,7 @@ test("provider matches splash-m1 pi", () => {
   assert.equal(c.apiKey, "local");
   assert.equal(providerConfig(8000, served, { SPLASH_API_KEY: "k" }).apiKey, "$SPLASH_API_KEY");
   assert.equal(c.baseUrl, "http://127.0.0.1:8000/v1");
-  assert.deepEqual(c.models[0].thinkingLevelMap, { off: "none" });
+  assert.deepEqual(c.models[0].thinkingLevelMap, { off: "none", minimal: null, high: null, xhigh: "xhigh" });
   assert.deepEqual(c.models[0].input, ["text"]);
   assert.equal(c.models[0].contextWindow, 65536);
   assert.deepEqual((c.models[0] as any).compat, { supportsMidConvoSystemMessages: true });
