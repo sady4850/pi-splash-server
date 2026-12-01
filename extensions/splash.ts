@@ -18,7 +18,7 @@ import {
 import { countTokens, headKey, needsWarm, opensSession, readWarmed, warm, writeWarmed } from "../src/prewarm.ts";
 import {
   DEFAULT_PORT, STATE_DIR, describe, latestRelease, processId, resolveLauncher, startingOwned, stopOwned, launcherVersion, logPath, probe, readRecord,
-  type ServedModel, servesModel, start, startedByUs, stop, versionOf, waitReady,
+  type ServedModel, servesModel, start, startedByUs, stop, switchModel, versionOf, waitReady,
 } from "../src/server.ts";
 
 type Config = { port?: number; model?: string; flags?: string[]; stopOnExit?: boolean; keepAwake?: boolean; launcher?: string };
@@ -122,8 +122,30 @@ export default async function (pi: ExtensionAPI) {
     const served = await probe(p);
     if (served) {
       if (model && !servesModel(model, served.ids)) {
-        ctx.ui.notify(`Port ${p} serves ${served.id}, not ${model}. Switch to what runs: /splash use. Or /splash stop, then /splash start ${model}.`, "error");
-        return;
+        if (!ctx.hasUI) {
+          ctx.ui.notify(`Port ${p} serves ${served.id}, not ${model}. Switch to what runs: /splash use. Or /splash stop, then /splash start ${model}.`, "error");
+          return;
+        }
+        return switchModel(async () => {
+          const warning = startedByUs(p, readRecord(p)) ? "" : " It was not started by pi-splash-server.";
+          const yes = await ctx.ui.confirm(`Switch to ${model}?`, `Port ${p} serves ${served.id}. It stops and ${model} loads in its place.${warning}`);
+          if (!yes) ctx.ui.notify("Not switched.", "info");
+          return yes;
+        }, () => prepareStart(p, model, ctx), async () => {
+          if (!servesModel(served.id, (await probe(p))?.ids ?? [])) {
+            ctx.ui.notify(`Port ${p} changed while confirming; nothing stopped.`, "error");
+            return false;
+          }
+          bench?.abort.abort();
+          await bench?.done;
+          unfollow(ctx);
+          const record = readRecord(p);
+          if (record && !(await stop(p, record))) {
+            ctx.ui.notify(`Splash did not stop within 60 s; not starting ${model}.`, "error");
+            return false;
+          }
+          return true;
+        });
       }
       if ((await register(ctx, true, p, served))?.switched) ctx.ui.notify(`Splash already serves on port ${p}; using it.`, "info");
       return;
@@ -143,9 +165,14 @@ export default async function (pi: ExtensionAPI) {
       }
       return;
     }
+    const launch = await prepareStart(p, model, ctx);
+    launch?.();
+  }
+
+  async function prepareStart(p: number, model: string | undefined, ctx: any) {
     if (refuseWhileInstalling(ctx)) return;
-    const l = launcher();
-    if (!l.path) {
+    const { path } = launcher();
+    if (!path) {
       ctx.ui.notify((await doctor()).join("\n"), "error");
       return;
     }
@@ -157,17 +184,22 @@ export default async function (pi: ExtensionAPI) {
       return;
     }
     const flags = c.flags ?? (chosen === pick?.model ? pick.flags : loadCatalog().some((m) => m.model === chosen) ? ["--language-only"] : []);
-    if (!(await confirmDownload(chosen, flags, ctx))) return ctx.ui.notify("Not started.", "info");
-    const gate = lockOrSay("start", chosen, ctx);
-    if (!gate) return;
-    let pid: number;
-    try {
-      pid = start({ launcher: l.path, model: chosen, flags, port: p, keepAwake: c.keepAwake ?? true, stopWithPid: c.stopOnExit ? process.pid : undefined });
-    } finally {
-      releaseLock(gate);
+    if (!(await confirmDownload(chosen, flags, ctx))) {
+      ctx.ui.notify("Not started.", "info");
+      return;
     }
-    ctx.ui.notify(`Starting ${[chosen, ...flags].join(" ")}. Progress in the status bar; Pi stays usable. Log: ${logPath(p)}`, "info");
-    follow(p, pid, chosen, ctx, flags);
+    return () => {
+      const gate = lockOrSay("start", chosen, ctx);
+      if (!gate) return;
+      let pid: number;
+      try {
+        pid = start({ launcher: path, model: chosen, flags, port: p, keepAwake: c.keepAwake ?? true, stopWithPid: c.stopOnExit ? process.pid : undefined });
+      } finally {
+        releaseLock(gate);
+      }
+      ctx.ui.notify(`Starting ${[chosen, ...flags].join(" ")}. Progress in the status bar; Pi stays usable. Log: ${logPath(p)}`, "info");
+      follow(p, pid, chosen, ctx, flags);
+    };
   }
 
   function draftFor(model: string) {

@@ -83,8 +83,9 @@ While you type `/splash start`, Pi suggests the measured Qwen3.8-27B quants
 (type part of a name, like `q5` or `iq3`, to filter) with size,
 which one is recommended for which memory, what is already downloaded, and
 how each trades closeness to bf16 against speed (numbers in
-[quants.md](https://github.com/paperniuk/splash/blob/m1/docs/quants.md)). To
-start a different model, run `/splash stop` first. Models from the list start
+[quants.md](https://github.com/paperniuk/splash/blob/m1/docs/quants.md)). If
+Splash serves a different model, `/splash start <model>` asks before switching
+to it. Models from the list start
 with `--language-only` (no vision weights); the memory flags in the table below
 apply only to the model recommended for your Mac.
 

@@ -127,6 +127,12 @@ export function servesModel(requested: string, served: string[]): boolean {
   return served.some((id) => id.toLowerCase() === requested.toLowerCase());
 }
 
+export async function switchModel(confirm: () => Promise<boolean>, prepare: () => Promise<(() => void) | undefined>, stop: () => Promise<boolean>) {
+  if (!(await confirm())) return;
+  const start = await prepare();
+  if (start && await stop()) start();
+}
+
 export function parseModels(listing: any): Omit<ListedModel, "laterSystem"> | null {
   if (!Array.isArray(listing?.data)) return null;
   const m = listing.data[0];

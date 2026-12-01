@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { macosWarning, parseFamily, runtimeFor } from "../src/mac.ts";
 import { recommend, diskWarnings } from "../src/recommend.ts";
-import { parseModels, servesModel, parseLaterSystem, startedByUs, describe, lastLine } from "../src/server.ts";
+import { parseModels, servesModel, parseLaterSystem, startedByUs, describe, lastLine, switchModel } from "../src/server.ts";
 import { providerConfig, providerName } from "../src/provider.ts";
 
 test("chip family and runtime", () => {
@@ -49,6 +49,25 @@ test("served model matches full ids including the quant", () => {
   assert.equal(servesModel("org/repo", ids), false);
   assert.equal(servesModel("org/repo:Q4", ["org/repo"]), false);
   assert.equal(servesModel("org/repo", []), false);
+});
+
+test("declining a model switch leaves the server running", async () => {
+  await switchModel(async () => false, async () => assert.fail("prepared a declined switch"), async () => assert.fail("stopped the server"));
+});
+
+test("a failed stop prevents the new model from starting", async () => {
+  const calls: string[] = [];
+  await switchModel(async () => {
+    calls.push("confirm");
+    return true;
+  }, async () => {
+    calls.push("checks");
+    return () => calls.push("start");
+  }, async () => {
+    calls.push("stop");
+    return false;
+  });
+  assert.deepEqual(calls, ["confirm", "checks", "stop"]);
 });
 
 test("later system", () => {
