@@ -5,35 +5,12 @@ Run a local [Splash](https://github.com/incoai/splash) server from inside
 drives [splash-m1](https://github.com/paperniuk/splash), on M3 and newer
 official Splash.
 
-![Pi fixing a bug with Qwen3.8-27B served by Splash on an M1 Pro](https://raw.githubusercontent.com/sady4850/pi-splash-server/main/media/screenshot.png)
+![/splash start in Pi on an M1 Pro: pick a quant, the server loads in the background, the session switches to it](https://raw.githubusercontent.com/sady4850/pi-splash-server/main/media/demo.gif)
 
 Splash itself already writes a Pi provider (`splash-m1 pi`), but the server has
 to be started by hand with flags you have to know. This package starts it in
 the background, shows download and load progress in Pi's status bar, and
 switches the session to it when it is ready.
-
-## Against plain mlx-lm
-
-Ten Pi tasks over a small repository (explain it, find a script, edit the
-README, new sessions, `-c` follow-ups, server restarts), one run each, on an
-M1 Pro 32 GB with the same weights, `mlx-community/Qwen3.8-27B-GPTQ-4bit`,
-thinking on. Splash is splash-m1 1.7.3-m1 started by this package, with its
-DFlash2 draft; mlx-lm is `mlx_lm.server` 0.32.2 started the way
-`@taoc/pi-mlx-models` starts it, with no draft. All answers were right on both.
-
-| | Splash | mlx-lm |
-|---|---|---|
-| Decode | 24.5 tok/s | 9.3 tok/s |
-| Prompt processing | 91-166 tok/s | 48-55 tok/s |
-| All ten tasks, Pi wall time | 329 s | 1,057 s |
-| First task on a cold server, start included | 125 s | 418 s |
-| First token of a new session on a running server | 0.7-0.8 s | 0.6-1.0 s |
-| Server start until the first token | ~62 s | ~35 s |
-
-mlx-lm answers at once and loads the model on the first request; Splash loads,
-warms up and checks its Neural Engine split before it says ready, then wins
-from the first task on. The draft model is a large part of the decode gap and
-exists only on the Splash side.
 
 ## Requirements
 
@@ -141,6 +118,32 @@ Qwen3.8-27B, by memory:
 `/splash doctor` shows the evidence for each pick (measured on which Mac, or
 not yet). The table lives in `data/recommendations.json`. Reports from
 `/splash bench` on 16, 24 and 64 GB Macs are welcome.
+
+<details>
+<summary>Against plain mlx-lm: 2.6x decode, all ten Pi tasks in 329 s instead of 1,057 s</summary>
+
+Ten Pi tasks over a small repository (explain it, find a script, edit the
+README, new sessions, `-c` follow-ups, server restarts), one run each, on an
+M1 Pro 32 GB with the same weights, `mlx-community/Qwen3.8-27B-GPTQ-4bit`,
+thinking on. Splash is splash-m1 1.7.3-m1 started by this package, with its
+DFlash2 draft; mlx-lm is `mlx_lm.server` 0.32.2 started the way
+`@taoc/pi-mlx-models` starts it, with no draft. All answers were right on both.
+
+| | Splash | mlx-lm |
+|---|---|---|
+| Decode | 24.5 tok/s | 9.3 tok/s |
+| Prompt processing | 91-166 tok/s | 48-55 tok/s |
+| All ten tasks, Pi wall time | 329 s | 1,057 s |
+| First task on a cold server, start included | 125 s | 418 s |
+| First token of a new session on a running server | 0.7-0.8 s | 0.6-1.0 s |
+| Server start until the first token | ~62 s | ~35 s |
+
+mlx-lm answers at once and loads the model on the first request; Splash loads,
+warms up and checks its Neural Engine split before it says ready, then wins
+from the first task on. The draft model is a large part of the decode gap and
+exists only on the Splash side.
+
+</details>
 
 ## Settings
 

@@ -196,7 +196,7 @@ export default async function (pi: ExtensionAPI) {
       } finally {
         releaseLock(gate);
       }
-      ctx.ui.notify(`Starting ${[chosen, ...flags].join(" ")}. Progress in the status bar; Pi stays usable. Log: ${logPath(p)}`, "info");
+      ctx.ui.notify(`Starting ${[chosen, ...flags].join(" ")}. Progress in the status bar; Pi stays usable. Log: ${logPath(p).replace(homedir(), "~")}`, "info");
       follow(p, pid, chosen, ctx, flags);
     };
   }
