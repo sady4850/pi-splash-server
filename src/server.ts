@@ -86,15 +86,6 @@ export function isSplash(pid: number) {
   }
 }
 
-export function processId(pid: number): string | null {
-  try {
-    const started = execFileSync("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8" }).trim();
-    return started ? `${pid}@${started}` : null;
-  } catch {
-    return null;
-  }
-}
-
 export function describe(record: Record | null, live = isSplash): string {
   if (!record) return "not running";
   if (record.phase !== "failed" && !live(record.pid)) return "not running";

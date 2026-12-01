@@ -103,13 +103,6 @@ replaces the files a running server loads from. Stop it, update, start again.
 Only one install runs at a time, across Pi and omp sessions; the others show
 its progress, and `/splash start` refuses until it is done.
 
-The first session on a server sends one extra one-token request with Pi's
-system prompt and tools before its own. Splash keeps a state where that
-request ends, so every later new session starts from it: its first token
-comes in about 1 s instead of about 10 s on an M1 Pro. Splash 1.7.3 would not
-keep such a state for a system prompt and tools under 2,048 tokens, as Pi's
-are, unless the first message is a few words long.
-
 ## Measure your Mac
 
 `/splash bench` measures prompt processing, cache reuse, decode speed and memory

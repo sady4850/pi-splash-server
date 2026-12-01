@@ -228,37 +228,6 @@ test("network bytes of the server's process tree", async () => {
   assert.equal(progressText(0.4e9, 3.85e9, 1.1e6, "draft"), "downloading draft 0.4 / 3.9 GB (10%), 1.1 MB/s, ~53 min left");
 });
 
-test("prewarm: first request of a session, head key, warm body", async () => {
-  const { opensSession, headKey, warmBody, readWarmed, writeWarmed, needsWarm } = await import("../src/prewarm.ts");
-  assert.equal(needsWarm(1530), true);
-  assert.equal(needsWarm(2063), true);
-  assert.equal(needsWarm(2064), false);
-  assert.equal(needsWarm(8090), false);
-  assert.equal(needsWarm(null), false);
-  const sys = { role: "system", content: "You are pi." };
-  const tools = [{ type: "function", function: { name: "bash" } }];
-  const a = { model: "m", stream: true, stream_options: { include_usage: true }, max_completion_tokens: 32768, reasoning_effort: "medium", tools,
-    messages: [sys, { role: "user", content: [{ type: "text", text: "Look at this repository." }] }] };
-  const b = { ...a, max_completion_tokens: 100, messages: [sys, { role: "user", content: "other" }] };
-  assert.equal(opensSession(a), true);
-  assert.equal(opensSession({ ...a, messages: [sys, a.messages[1], { role: "assistant", content: "x" }, { role: "user", content: "y" }] }), false);
-  assert.equal(opensSession({ ...a, messages: [{ role: "user", content: "x" }] }), false);
-  assert.equal(headKey(a), headKey(b));
-  assert.notEqual(headKey(a), headKey({ ...a, tools: [] }));
-  assert.notEqual(headKey(a), headKey({ ...a, reasoning_effort: "high" }));
-  assert.notEqual(headKey(a), headKey({ ...a, messages: [{ role: "system", content: "You are omp." }, a.messages[1]] }));
-  assert.deepEqual(warmBody(a), { model: "m", reasoning_effort: "medium", tools, max_completion_tokens: 1, stream: false,
-    messages: [sys, { role: "user", content: "." }] });
-  const dir = (await import("node:fs")).mkdtempSync((await import("node:path")).join((await import("node:os")).tmpdir(), "warm-"));
-  writeWarmed(dir, 8000, 11, new Set(["k1"]));
-  assert.deepEqual([...readWarmed(dir, 8000, 11)], ["k1"]);
-  assert.deepEqual([...readWarmed(dir, 8000, 12)], []);
-  assert.deepEqual([...readWarmed(dir, 8001, 11)], []);
-  writeWarmed(dir, 8000, "11@Fri Nov 27 21:04:05 2026", new Set(["k2"]));
-  assert.deepEqual([...readWarmed(dir, 8000, "11@Fri Nov 27 21:04:05 2026")], ["k2"]);
-  assert.deepEqual([...readWarmed(dir, 8000, "11@Sat Nov 28 09:00:00 2026")], []);
-});
-
 test("bench median and range", async () => {
   const { stats } = await import("../src/bench-report.ts");
   const values = [12, 2, 7];
@@ -611,19 +580,3 @@ test("install: runs the fetched script detached with the pinned version, log to 
   clearInterval(keepAlive);
 });
 
-test("prewarm requests stop on the turn's abort signal", async () => {
-  const { createServer } = await import("node:http");
-  const { countTokens, warm } = await import("../src/prewarm.ts");
-  const server = createServer(() => {});
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-  const port = (server.address() as any).port;
-  const payload = { messages: [{ role: "system", content: "s" }, { role: "user", content: "u" }] };
-  const ac = new AbortController();
-  setTimeout(() => ac.abort(), 100);
-  const t = Date.now();
-  assert.equal(await countTokens(port, payload, undefined, ac.signal), null);
-  assert.equal(await warm(port, payload, undefined, ac.signal), false);
-  assert.ok(Date.now() - t < 2000);
-  server.closeAllConnections();
-  server.close();
-});

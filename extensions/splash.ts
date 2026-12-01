@@ -15,9 +15,8 @@ import {
   INSTALL_LOG, M1_REPO, appDir, archiveBytes, binDir, checkLauncher, currentVersion, failureOf, fetchScript, freeBytes, installPhase,
   installing, launcherDirs, liveServers, neededBytes, readLog, releaseLock, resetLog, runScript, scriptUrl, takeLock, updateLock, type Lock,
 } from "../src/install.ts";
-import { countTokens, headKey, needsWarm, opensSession, readWarmed, warm, writeWarmed } from "../src/prewarm.ts";
 import {
-  DEFAULT_PORT, STATE_DIR, describe, latestRelease, processId, resolveLauncher, startingOwned, stopOwned, launcherVersion, logPath, probe, readRecord,
+  DEFAULT_PORT, STATE_DIR, describe, latestRelease, resolveLauncher, startingOwned, stopOwned, launcherVersion, logPath, probe, readRecord,
   type ServedModel, servesModel, start, startedByUs, stop, switchModel, versionOf, waitReady,
 } from "../src/server.ts";
 
@@ -537,35 +536,6 @@ export default async function (pi: ExtensionAPI) {
     unfollow();
     bench?.abort.abort();
     await bench?.done;
-  });
-
-  const warming = new Set<string>();
-
-  pi.on("before_provider_request", async (event: any, ctx: any) => {
-    const p = port();
-    if (ctx.model?.provider !== providerName(p) || !opensSession(event.payload) || bench) return;
-    const pid = readRecord(p)?.pid;
-    const server = pid ? processId(pid) : null;
-    if (!server) return;
-    const key = headKey(event.payload);
-    if (readWarmed(STATE_DIR, p, server).has(key) || warming.has(key)) return;
-    const remember = () => {
-      try {
-        writeWarmed(STATE_DIR, p, server, readWarmed(STATE_DIR, p, server).add(key));
-      } catch {}
-    };
-    const signal: AbortSignal | undefined = ctx.signal;
-    const count = await countTokens(p, event.payload, process.env.SPLASH_API_KEY, signal);
-    if (count === null || signal?.aborted) return;
-    if (!needsWarm(count)) return remember();
-    warming.add(key);
-    try {
-      ctx.ui.setStatus("splash", "splash: caching the system prompt for new sessions");
-      if (await warm(p, event.payload, process.env.SPLASH_API_KEY, signal)) remember();
-    } finally {
-      warming.delete(key);
-      if (!following) ctx.ui.setStatus("splash", undefined);
-    }
   });
 
   pi.registerCommand("splash", {

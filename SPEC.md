@@ -218,11 +218,6 @@ when it differs from `<launcher> --version`, points to `/splash update`.
   (recovering) is not used: `probe` returns nothing until it is ready.
 - Switching the session reports failure (`setModel` false or no model in the
   registry) instead of printing "Using Splash".
-- Prewarm (`before_provider_request`): skipped during a bench and when the
-  token count is unknown (timeout, old server); the head is remembered only
-  after the warm request succeeds; both requests use the turn's abort
-  signal, so Esc ends them; the server identity is pid + process start time,
-  so a restarted server with a reused pid is warmed again.
 
 ## Provider (`src/provider.ts`)
 
@@ -255,11 +250,6 @@ and `--list-models` see it) and at `session_start` when a server answers, and ag
 
 ## Experiments, not in v1
 
-- Head prewarm: Splash 1.7.1 keeps state at a shared prompt head only from the
-  second repeat on (measured: a new session's first request misses, later ones
-  hit at 0.6-0.8 s). Two 1-token requests with Pi's system prompt and tools
-  right after ready would make the first real session hit. Saves ~9 s for Pi
-  (1.5K-token head), ~60-80 s for omp (9.3K). Ship only if measured.
 - Disk check for the SSD prompt cache: Splash keeps 10 GiB free and takes a
   quarter of the rest; with 16 GB free we got a 1.6 GiB cache. Doctor warns
   under ~25 GB free.
