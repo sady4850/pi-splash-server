@@ -107,6 +107,10 @@ function contextLabel(tokens: number) {
   return tokens % 1024 === 0 ? `${tokens / 1024}K` : tokens.toLocaleString("en-US");
 }
 
+function draftLabel(draft: BenchResult["environment"]["draft"], revisionLength?: number) {
+  return draft ? draft.repo + (draft.revision ? ` @${draft.revision.slice(0, revisionLength)}` : "") : "none";
+}
+
 export function benchReport(result: BenchResult): string {
   const { environment: env, requests, before, after } = result;
   const mac = [
@@ -118,8 +122,9 @@ export function benchReport(result: BenchResult): string {
     ["Mac:", mac.join(", ")],
     ["Runtime:", `${env.runtime} ${env.runtimeVersion ?? "unknown version"}`],
     ["Model:", `${env.model}, ${contextLabel(env.context)} context`],
-    [env.flagsSource === "start" ? "Flags:" : "Server process flags:", env.flags === null ? "unavailable" : env.flags || "(none)"],
   ];
+  if (env.draft !== undefined) header.push(["Draft:", draftLabel(env.draft, 7)]);
+  header.push([env.flagsSource === "start" ? "Flags:" : "Server process flags:", env.flags === null ? "unavailable" : env.flags || "(none)"]);
   const width = Math.max(...header.map(([key]) => key.length)) + 1;
 
   const tests = Array.from(new Set(requests.map(r => r.test)), test => row(test, requests.filter(r => r.test === test), result));
@@ -176,6 +181,7 @@ function changes(a: BenchResult, b: BenchResult) {
     ["power", e => e.power ?? "?"], ["Low Power Mode", e => e.lowPower == null ? "?" : e.lowPower ? "on" : "off"],
     ["thermal warning", e => e.thermalWarning ?? "none"],
   ];
+  if (x.draft !== undefined && y.draft !== undefined) fields.push(["draft", e => draftLabel(e.draft)]);
   const diff = fields.flatMap(([name, get]) => get(x) === get(y) ? [] : [`${name} ${get(x) || "(none)"} -> ${get(y) || "(none)"}`]);
   if (a.benchVersion !== b.benchVersion) diff.push(`bench v${a.benchVersion} -> v${b.benchVersion} (different tests and order)`);
   const long = (r: BenchResult) => runsOf(r, "prefill 32K").length > 0;

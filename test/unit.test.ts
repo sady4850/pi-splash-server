@@ -249,6 +249,50 @@ test("bench median and range", async () => {
   assert.equal(stats([]), null);
 });
 
+test("bench selection path preserves spaces and stops at server options", async () => {
+  const { selectionPath } = await import("../src/bench-env.ts");
+  const dir = "/Users/X/Library/Application Support/Splash/models/.selections/abc";
+  assert.equal(selectionPath(`/bin/python3 -u -P -m server.server ${dir} --model org/m --port 8000`), dir);
+  assert.equal(selectionPath(`python -m server.server ${dir}`), dir);
+  assert.equal(selectionPath("python -m server.server --model org/m"), undefined);
+  assert.equal(selectionPath("splash serve org/m"), undefined);
+});
+
+test("bench reads public draft metadata from the selection", async t => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { readDraft } = await import("../src/bench-env.ts");
+  const dir = mkdtempSync(join(tmpdir(), "bench selection-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "model.json");
+  const draft = { repo: "incoai/Qwen3.8-27B-DFlash2", revision: "015e795645c74b1a0eeef3b570031fb62e769bc5" };
+  assert.equal(readDraft(dir), undefined);
+  writeFileSync(file, "{");
+  assert.equal(readDraft(dir), undefined);
+  writeFileSync(file, JSON.stringify({ sources: { target: {} } }));
+  assert.equal(readDraft(dir), null);
+  writeFileSync(file, JSON.stringify({ sources: { draft } }));
+  assert.deepEqual(readDraft(dir), draft);
+  writeFileSync(file, JSON.stringify({ sources: { draft: { ...draft, repo: dir } } }));
+  assert.equal(readDraft(dir), undefined);
+});
+
+test("bench report names the draft and compares known selections", async () => {
+  const { benchReport, benchCompare } = await import("../src/bench-report.ts");
+  const result = (draft?: { repo: string; revision: string } | null) => ({ startedAt: "", requests: [], before: {}, after: {},
+    environment: { model: "org/m", context: 1024, flagsSource: "start", draft } } as any);
+  const draft = { repo: "incoai/Qwen3.8-27B-DFlash2", revision: "015e795645c74b1a0eeef3b570031fb62e769bc5" };
+  assert.match(benchReport(result(draft)), /Model:   org\/m, 1K context\nDraft:   incoai\/Qwen3\.8-27B-DFlash2 @015e795\nFlags:/);
+  assert.match(benchReport(result(null)), /^Draft:   none$/m);
+  assert.doesNotMatch(benchReport(result()), /^Draft:/m);
+  assert.ok(benchCompare(result(null), result(draft)).includes(`Changed: draft none -> ${draft.repo} @${draft.revision}`));
+  assert.match(benchCompare(result(draft), result({ ...draft, revision: "015e795abcdef" })), /Changed: draft /);
+  assert.doesNotMatch(benchCompare(result(draft), result({ ...draft })), /Changed:/);
+  assert.doesNotMatch(benchCompare(result(draft), result()), /Changed:/);
+  assert.doesNotMatch(benchCompare(result(), result(null)), /Changed:/);
+});
+
 test("bench report aligns one line per test", async () => {
   const { benchReport } = await import("../src/bench-report.ts");
   const req = (test: string, o: any) => ({ test, promptTokens: 1000, completionTokens: 1, cachedTokens: 0, ttftMs: 6850,

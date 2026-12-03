@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { commandOutput, detectMac } from "./mac.ts";
 import { launcherVersion, ownedFlags, readRecord, startedByUs, versionOf, type ServedModel } from "./server.ts";
 
@@ -14,6 +15,25 @@ export function freeMemoryPercent(text: string): number | null {
 
 function publicModel(id?: string): string | undefined {
   return id && /^[\w-][\w.-]*(?:\/[\w-][\w.-]*)?(?::[\w.-]+)?$/.test(id) ? id : undefined;
+}
+
+export function selectionPath(command: string): string | undefined {
+  const args = /(?:^|\s)-m\s+server\.server\s+(.+)/.exec(command)?.[1].trim();
+  return args?.split(/(?:^|\s+)--/, 1)[0] || undefined;
+}
+
+export function readDraft(selection: string | undefined): { repo: string; revision: string | undefined } | null | undefined {
+  if (!selection) return undefined;
+  try {
+    const draft = JSON.parse(readFileSync(join(selection, "model.json"), "utf8")).sources?.draft;
+    if (draft == null) return null;
+    const repo = typeof draft.repo === "string" && publicModel(draft.repo);
+    if (!repo) return undefined;
+    const revision = typeof draft.revision === "string" && /^[\w-][\w.-]*$/.test(draft.revision) ? draft.revision : undefined;
+    return { repo, revision };
+  } catch {
+    return undefined;
+  }
 }
 
 export function serverFlags(command: string): string | null {
@@ -66,6 +86,7 @@ export async function environment(port: number, launcher: { name: string; path: 
     lowPower: low ? low[1] === "1" : undefined,
     thermalWarning: warning && !/^(0|none|normal|nominal)$/i.test(warning) ? warning : undefined,
     runtime: launcher.name, runtimeVersion: versionOf(version),
+    draft: readDraft(selectionPath(command)),
     model: publicModel(served.instanceModel) ?? publicModel(served.id) ?? "[local model]", context: served.context, flags: owned ? serverFlags(["serve", ...owned].join(" ")) : serverFlags(command),
     flagsSource: owned ? "start" : "server process",
   };
