@@ -31,7 +31,9 @@ export function recommend(mac: Pick<Mac, "family" | "memoryGB">, entries = loadE
 
 export function startFlags(model: string, pick: Entry | null, catalog: CatalogModel[]): string[] {
   if (model === pick?.model) return pick.flags;
-  if (!catalog.some((m) => m.model === model)) return [];
+  const entry = catalog.find((m) => m.model === model);
+  if (!entry) return [];
+  if (entry.flags) return entry.flags;
   const flags = pick?.flags ?? [];
   const memory = flags.indexOf("--max-memory");
   if (memory >= 0 && flags[memory + 1]) return ["--language-only", "--max-memory", flags[memory + 1]];

@@ -4,6 +4,7 @@ import type { Entry } from "./recommend.ts";
 export type CatalogModel = {
   family: string; quant: string; model: string; weightsGB: number;
   klWiki?: number; klChat?: number; decodePct?: number; needs?: string; draft?: string;
+  flags?: string[]; measured?: string;
 };
 
 export function loadCatalog(): CatalogModel[] {
@@ -40,11 +41,12 @@ export function startCompletions(query: string, catalog: CatalogModel[], pick: E
     .filter((m) => `${m.model} ${m.family} ${m.quant}`.toLowerCase().includes(q))
     .sort((a, b) => rank(a)[0] - rank(b)[0] || a.family.localeCompare(b.family) || rank(a)[1] - rank(b)[1])
     .map((m) => {
+      const sameFamily = m.family === family;
       const parts = m === base
         ? ["recommended", downloaded(m.model) ? "downloaded" : "needs download", `${m.weightsGB.toFixed(1)} GB`, "others compared to this", m.needs]
         : [downloaded(m.model) ? "downloaded" : "needs download",
-           !base ? `${m.weightsGB.toFixed(1)} GB` : Math.abs(m.weightsGB - base.weightsGB) < 0.05 ? "same size" : signed(m.weightsGB - base.weightsGB, " GB"),
-           kl(m, base), decode(m, base), m.needs];
+           !base || !sameFamily ? `${m.weightsGB.toFixed(1)} GB` : Math.abs(m.weightsGB - base.weightsGB) < 0.05 ? "same size" : signed(m.weightsGB - base.weightsGB, " GB"),
+           sameFamily && kl(m, base), sameFamily && decode(m, base), m.needs, m.measured];
       return { value: `start ${m.model}`, label: `${m.family} · ${m.quant}`, description: parts.filter(Boolean).join(" · ") };
     });
 }

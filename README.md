@@ -56,14 +56,15 @@ In Pi:
 /splash update         same for a newer runtime release
 ```
 
-While you type `/splash start`, Pi suggests the measured Qwen3.8-27B quants
-(type part of a name, like `q5` or `iq3`, to filter) with size,
-which one is recommended for which memory, what is already downloaded, and
-how each trades closeness to bf16 against speed (numbers in
-[quants.md](https://github.com/paperniuk/splash/blob/m1/docs/quants.md)). If
+While you type `/splash start`, Pi lists models with their size and download
+status and marks the pick for your Mac. Type part of a name, like `q5` or
+`iq3`, to filter. For Qwen3.8-27B picks, Pi compares quants in that family
+using the bf16 closeness and decode speed measurements in
+[quants.md](https://github.com/paperniuk/splash/blob/m1/docs/quants.md). If
 Splash serves a different model, `/splash start <model>` asks before switching
 to it. The recommended model uses the flags in your Mac's row below. Other
-listed models start with `--language-only` (no vision weights) and, if your
+listed models use their own flags when specified. Otherwise they start with
+`--language-only` (no vision weights) and, if your
 row has `--max-memory`, with that budget too. Splash fits as much context as
 the budget holds (about 90K tokens on a 32 GB M1 Pro with either MLX 4-bit
 model).
@@ -118,6 +119,8 @@ Qwen3.8-27B, by memory:
 `/splash doctor` shows the evidence for each pick (measured on which Mac, or
 not yet). The table lives in `data/recommendations.json`. Reports from
 `/splash bench` on 16, 24 and 64 GB Macs are welcome.
+`/splash start` also offers Qwen3.8-Flash-Next GSQ Q2_0 for 64 GB Macs
+(66 GB download, experts streamed from SSD, [measured by a user on M1 Max](https://github.com/sady4850/pi-splash-server/issues?q=label%3Abench)).
 
 <details>
 <summary>Against plain mlx-lm: 2.6x decode, all ten Pi tasks in 329 s instead of 1,057 s</summary>
