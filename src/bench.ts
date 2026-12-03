@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { environment, memorySample, type BenchEnvironment, type MemorySample } from "./bench-env.ts";
 import { probe, STATE_DIR } from "./server.ts";
 
-export const BENCH_VERSION = 4;
+export const BENCH_VERSION = 5;
 
 const code = `Rewrite this TypeScript function with clearer names and add input validation. Answer only with code.
 
@@ -160,9 +160,12 @@ async function workloads(port: number, model: string, signal: AbortSignal, progr
     begin("replay 8K");
     await measure(messages, 1);
     for (const group of ["code", "prose"] as const) {
+      const messages = [user(group === "code" ? code : prose)];
+      progress(`${step}/${long ? 16 : 15} ${group} warm-up`);
+      await post(messages, 256);
       for (let i = 0; i < 3; i++) {
         begin(group);
-        await measure([user(group === "code" ? code : prose)], 256);
+        await measure(messages, 256);
       }
     }
     if (long) await prefill("prefill 32K", 32768);
