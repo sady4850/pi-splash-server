@@ -274,7 +274,11 @@ test("bench reads public draft metadata from the selection", async t => {
   assert.equal(readDraft(dir), null);
   writeFileSync(file, JSON.stringify({ sources: { draft } }));
   assert.deepEqual(readDraft(dir), draft);
+  writeFileSync(file, JSON.stringify({ sources: { draft: { repo: `/Users/x/.cache/huggingface/hub/models--incoai--Qwen3.8-27B-DFlash2/snapshots/${draft.revision}`, revision: null } } }));
+  assert.deepEqual(readDraft(dir), draft);
   writeFileSync(file, JSON.stringify({ sources: { draft: { ...draft, repo: dir } } }));
+  assert.deepEqual(readDraft(dir), { repo: "local draft", revision: undefined });
+  writeFileSync(file, JSON.stringify({ sources: { draft: { revision: "x" } } }));
   assert.equal(readDraft(dir), undefined);
 });
 

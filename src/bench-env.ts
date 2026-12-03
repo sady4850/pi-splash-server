@@ -27,8 +27,11 @@ export function readDraft(selection: string | undefined): { repo: string; revisi
   try {
     const draft = JSON.parse(readFileSync(join(selection, "model.json"), "utf8")).sources?.draft;
     if (draft == null) return null;
-    const repo = typeof draft.repo === "string" && publicModel(draft.repo);
-    if (!repo) return undefined;
+    if (typeof draft.repo !== "string") return undefined;
+    const cached = /models--([\w.-]+?)--([\w.-]+)\/snapshots\/([\w.-]+)\/?$/.exec(draft.repo);
+    if (cached && publicModel(`${cached[1]}/${cached[2]}`)) return { repo: `${cached[1]}/${cached[2]}`, revision: cached[3] };
+    const repo = publicModel(draft.repo);
+    if (!repo) return { repo: "local draft", revision: undefined };
     const revision = typeof draft.revision === "string" && /^[\w-][\w.-]*$/.test(draft.revision) ? draft.revision : undefined;
     return { repo, revision };
   } catch {
