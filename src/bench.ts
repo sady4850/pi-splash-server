@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { environment, memorySample, type BenchEnvironment, type MemorySample } from "./bench-env.ts";
 import { probe, STATE_DIR } from "./server.ts";
 
-export const BENCH_VERSION = 2;
+export const BENCH_VERSION = 3;
 
 const code = `Rewrite this TypeScript function with clearer names and add input validation. Answer only with code.
 
@@ -140,19 +140,20 @@ async function workloads(port: number, model: string, signal: AbortSignal, progr
 
   async function prefill(group: Group, target: number) {
     begin(group);
+    const maxTokens = group === "warm-up" ? 16 : 1;
     const prompt = await buildPrompt(source, nonce(), target, async (content) => {
       const { input_tokens } = await post([user(content)]);
-      result.counts.push({ test, inputTokens: input_tokens });
+      if (group !== "warm-up") result.counts.push({ test, inputTokens: input_tokens });
       return input_tokens;
-    }, context - 1);
+    }, context - maxTokens);
     const messages = [user(prompt)];
-    await measure(messages, 1);
+    if (group === "warm-up") await post(messages, maxTokens);
+    else await measure(messages, maxTokens);
     return messages;
   }
 
   try {
-    begin("warm-up");
-    await post([user("Hi")], 1);
+    await prefill("warm-up", 1024);
     for (let i = 0; i < 3; i++) await prefill("prefill 1K", 1024);
     let messages: Message[] = [];
     for (let i = 0; i < 3; i++) messages = await prefill("prefill 8K", 8192);
