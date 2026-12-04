@@ -363,7 +363,7 @@ test("start completions: pick first, then nearest bigger, nearer smaller, other 
   assert.equal(at32[0].value, "start mlx-community/Qwen3.8-27B-GPTQ-4bit");
   assert.equal(at32[0].description, "recommended · downloaded · 15.1 GB · others compared to this");
   assert.equal(at32[2].description, "needs download · +1.3 GB · KL wiki -64%, chat -17% · decode 11% slower");
-  assert.equal(at32[5].description, "needs download · same size · KL wiki +41%, chat +90% · decode same");
+  assert.equal(at32[5].description, "needs download · same size · KL wiki +41%, chat +90% · decode same · M1 Pro 32 GB: prefill 154, code 40, prose 21 tok/s (report #14)");
   assert.equal(items(64)[6].description, "needs download · -6.9 GB · KL wiki ×8.8, chat ×3.7 · decode 2% faster");
   assert.equal(items(16)[0].label, "Ternary-Bonsai-2-27B · PQ2_0");
   assert.deepEqual(items(32, "gsq").map((i) => i.label), ["Qwen3.8-27B · GSQ IQ3_S", "Qwen3.8-Flash-Next · GSQ Q2_0"]);
