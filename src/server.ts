@@ -114,6 +114,17 @@ async function getJSON(url: string, abort?: AbortSignal): Promise<any> {
   }
 }
 
+export function expertReadBytes(status: any): number | null {
+  const experts = status?.streamed_experts;
+  if (!experts) return null;
+  const bytes = [experts.prefill?.read_bytes, experts.decode?.read_bytes];
+  return bytes.every(Number.isFinite) ? bytes[0] + bytes[1] : null;
+}
+
+export async function expertReads(port: number, signal?: AbortSignal): Promise<number | null> {
+  return expertReadBytes(await getJSON(`${base(port)}/status`, signal));
+}
+
 export function servesModel(requested: string, served: string[]): boolean {
   return served.some((id) => id.toLowerCase() === requested.toLowerCase());
 }

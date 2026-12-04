@@ -30,6 +30,11 @@ const labels: Record<BenchRequest["test"], string> = {
   "replay 8K": "Replay 8K", code: "Decode code", prose: "Decode prose", "check 1K": "Check 1K",
 };
 
+function experts(runs: BenchRequest[]) {
+  const gib = median(runs.map(r => r.expertReadBytes == null ? null : r.expertReadBytes / 2 ** 30));
+  return gib == null ? "" : `experts read ${gib.toFixed(gib < 10 ? 2 : 1)} GiB/run`;
+}
+
 const decoding = (test: BenchRequest["test"]) => test === "code" || test === "prose";
 const runsOf = (result: BenchResult, test: BenchRequest["test"]) => result.requests.filter(r => r.test === test);
 const decodeSpeeds = (runs: BenchRequest[]) => runs.map(r => r.timings.predicted_per_second);
@@ -61,20 +66,20 @@ function row(test: BenchRequest["test"], runs: BenchRequest[], result: BenchResu
     const detail = cycle ? middle != null ? `= ${rate(cycle.cycles[middle])} cycles/s × ${fixed(cycle.tokens[middle], 2)} tok/cycle`
       : `≈ ${rate(median(cycle.cycles))} cycles/s × ${fixed(median(cycle.tokens), 2)} tok/cycle`
       : accepted == null ? "no draft" : `draft ${Math.round(accepted * 100)}%`;
-    const tail = [tokens(runs.map(r => r.completionTokens)), spread(speed, 1)].filter(Boolean).join(", ");
+    const tail = [tokens(runs.map(r => r.completionTokens)), spread(speed, 1), experts(runs)].filter(Boolean).join(", ");
     return [label, fixed(median(speed), 1), "tok/s", detail, tail];
   }
   const ttft = `${fixed(median(runs.map(r => r.ttftMs == null ? null : r.ttftMs / 1000)), 2)} s`;
   const prompt = tokens(runs.map(r => r.promptTokens));
   if (test === "replay 8K") {
     const cached = Math.round(median(runs.map(r => r.cachedTokens)) ?? 0);
-    return [label, "", "", "TTFT", ttft, `${cached} of ${prompt} cached`];
+    return [label, "", "", "TTFT", ttft, [`${cached} of ${prompt} cached`, experts(runs)].filter(Boolean).join(", ")];
   }
   const speed = runs.map(r => r.timings.prompt_per_second);
   const hits = runs.flatMap((r, i) => (r.cachedTokens ?? 0) > 0 ? [`#${i + 1}`] : []);
   const change = test === "check 1K" ? drift(result) : null;
   const against = change == null ? "" : `${percent(change)} ${change < 0 ? "slower" : "faster"} than Prefill 1K`;
-  const tail = [prompt, spread(speed, 1), hits.length && `cache hit in run ${hits.join(", ")}`, against].filter(Boolean).join(", ");
+  const tail = [prompt, spread(speed, 1), hits.length && `cache hit in run ${hits.join(", ")}`, experts(runs), against].filter(Boolean).join(", ");
   return [label, fixed(median(speed), 1), "tok/s", "TTFT", ttft, tail];
 }
 
@@ -147,18 +152,24 @@ export function benchReport(result: BenchResult): string {
 type Metric = { label: string; digits: number; lower?: boolean; values: (result: BenchResult) => number[]; when?: (a: BenchResult, b: BenchResult) => boolean };
 
 function metrics(): Metric[] {
-  const prefill = (test: BenchRequest["test"]): Metric => ({
-    label: `${labels[test]}, tok/s`, digits: 1, values: r => present(runsOf(r, test).map(x => x.timings.prompt_per_second)),
+  const experts = (test: BenchRequest["test"]): Metric => ({
+    label: "  experts GiB/run", digits: 2, lower: true,
+    values: r => present(runsOf(r, test).map(x => x.expertReadBytes == null ? null : x.expertReadBytes / 2 ** 30)),
   });
+  const prefill = (test: BenchRequest["test"]): Metric[] => [
+    { label: `${labels[test]}, tok/s`, digits: 1, values: r => present(runsOf(r, test).map(x => x.timings.prompt_per_second)) },
+    experts(test),
+  ];
   const decode = (test: BenchRequest["test"]): Metric[] => [
     { label: `${labels[test]}, tok/s`, digits: 1, values: r => present(decodeSpeeds(runsOf(r, test))) },
     { label: "  cycles/s", digits: 2, values: r => perCycle(runsOf(r, test))?.cycles ?? [] },
     { label: "  tok/cycle", digits: 2, values: r => perCycle(runsOf(r, test))?.tokens ?? [] },
     { label: `${labels[test]}, draft %`, digits: 0, values: r => present(runsOf(r, test).map(x => x.draftAcceptance == null ? null : x.draftAcceptance * 100)),
       when: (a, b) => !perCycle(runsOf(a, test)) || !perCycle(runsOf(b, test)) },
+    experts(test),
   ];
   return [
-    prefill("prefill 1K"), prefill("prefill 8K"), prefill("prefill 32K"),
+    ...prefill("prefill 1K"), ...prefill("prefill 8K"), ...prefill("prefill 32K"),
     { label: "Replay 8K, TTFT s", digits: 2, lower: true, values: r => present(runsOf(r, "replay 8K").map(x => x.ttftMs == null ? null : x.ttftMs / 1000)) },
     ...decode("code"), ...decode("prose"),
   ];

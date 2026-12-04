@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { environment, memorySample, type BenchEnvironment, type MemorySample } from "./bench-env.ts";
-import { probe, STATE_DIR } from "./server.ts";
+import { expertReads, probe, STATE_DIR } from "./server.ts";
 
 export const BENCH_VERSION = 5;
 
@@ -92,7 +92,7 @@ export function parseMeasurement(response: any) {
 }
 
 type Group = "warm-up" | "prefill 1K" | "prefill 8K" | "replay 8K" | "code" | "prose" | "prefill 32K" | "check 1K";
-export type BenchRequest = { test: Group } & ReturnType<typeof parseMeasurement>;
+export type BenchRequest = { test: Group; expertReadBytes?: number | null } & ReturnType<typeof parseMeasurement>;
 export type BenchResult = {
   benchVersion: number; startedAt: string; durationMs: number; long: boolean; environment: BenchEnvironment;
   before: MemorySample; after: MemorySample; requests: BenchRequest[]; counts: { test: Group; inputTokens: number }[];
@@ -135,7 +135,11 @@ async function workloads(port: number, model: string, signal: AbortSignal, progr
   }
 
   async function measure(messages: Message[], maxTokens: number) {
-    result.requests.push({ test, ...parseMeasurement(await post(messages, maxTokens)) });
+    const before = await expertReads(port, signal);
+    const measured = parseMeasurement(await post(messages, maxTokens));
+    const after = before == null ? null : await expertReads(port, signal);
+    const expertReadBytes = before != null && after != null && after >= before ? after - before : null;
+    result.requests.push({ test, ...measured, expertReadBytes });
   }
 
   async function prefill(group: Group, target: number) {

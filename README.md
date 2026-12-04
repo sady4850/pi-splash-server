@@ -94,6 +94,11 @@ tokens each cycle yields. The first moves with the engine, the second with how
 well the draft guesses. The last test repeats the 1K prefill; if it runs 5% or
 more slower than at the start, the report says the Mac may be throttling.
 
+When the model's experts stream from the SSD (a MoE larger than memory, or
+`--expert-memory`), each test also shows `experts read 2.34 GiB/run`: how
+much of the model Splash read from the SSD during that request. More reads
+usually mean slower and noisier runs.
+
 To check an update, run `/splash bench` before and after it, then
 `/splash bench compare`. Each test that ran more than once shows `within
 noise` when the run ranges overlap and `better` or `worse` when they do not.

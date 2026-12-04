@@ -368,7 +368,7 @@ test("start completions: pick first, then nearest bigger, nearer smaller, other 
   assert.equal(items(16)[0].label, "Ternary-Bonsai-2-27B · PQ2_0");
   assert.deepEqual(items(32, "gsq").map((i) => i.label), ["Qwen3.8-27B · GSQ IQ3_S", "Qwen3.8-Flash-Next · GSQ Q2_0"]);
   assert.equal(items(64, "flash-next")[0].description,
-    "needs download · 66.4 GB · 64 GB+ Mac, experts streamed from SSD · M1 Max 64 GB: code 85, prose 46 tok/s (report #9)");
+    "needs download · 66.4 GB · 64 GB+ Mac, experts streamed from SSD · M1 Max 64 GB: prefill 441, code 87, prose 47 tok/s (report #12)");
   assert.deepEqual(items(32, "unsloth").length, 3);
   assert.deepEqual(items(32, "nothing"), []);
 });
@@ -642,3 +642,26 @@ test("install: runs the fetched script detached with the pinned version, log to 
   clearInterval(keepAlive);
 });
 
+
+test("bench: streamed expert reads in status, report and compare", async () => {
+  const { expertReadBytes } = await import("../src/server.ts");
+  const { benchReport, benchCompare } = await import("../src/bench-report.ts");
+  assert.equal(expertReadBytes({ streamed_experts: { prefill: { read_bytes: 3 }, decode: { read_bytes: 4 } } }), 7);
+  assert.equal(expertReadBytes({ streamed_experts: null }), null);
+  assert.equal(expertReadBytes({ streamed_experts: { prefill: {}, decode: { read_bytes: 4 } } }), null);
+  assert.equal(expertReadBytes(null), null);
+  const env = { packageVersion: "0.1.17", chip: "Apple M1 Max", memoryGB: 64, macos: "26.5.2", runtime: "splash-m1",
+    runtimeVersion: "1.7.5-m1", model: "org/moe", context: 131072, flags: "", flagsSource: "start", power: "AC", lowPower: false };
+  const GiB = 2 ** 30;
+  const code = (speeds: number[], gib: (number | null)[]) => speeds.map((v, i) => ({ test: "code", promptTokens: 355, completionTokens: 256,
+    cachedTokens: 320, ttftMs: 500, timings: { predicted_per_second: v }, latency: {}, draftAcceptance: null, draftCycles: null,
+    expertReadBytes: gib[i] == null ? null : gib[i]! * GiB }));
+  const result = (requests: any[], startedAt = "2026-12-04T09:00:00.000Z") => ({ benchVersion: 5, startedAt, durationMs: 60_000, long: false,
+    environment: env, before: {}, after: {}, requests, counts: [] }) as any;
+  const a = result(code([86.7, 82.8, 87.3], [2.3, 2.38, 2.34]));
+  assert.match(benchReport(a), /^Decode code {2}86\.7 tok\/s {3}no draft {3}256 tok, 3 runs: 82\.8-87\.3, experts read 2\.34 GiB\/run$/m);
+  assert.doesNotMatch(benchReport(result(code([40, 41, 42], [null, null, null]))), /experts/);
+  const b = result(code([70, 72, 71], [5.7, 5.6, 5.8]), "2026-12-04T10:00:00.000Z");
+  assert.match(benchCompare(a, b), /^ {2}experts GiB\/run {3}2\.34 {2}5\.70 {3}\+144% {3}worse$/m);
+  assert.doesNotMatch(benchCompare(a, result(code([86, 85, 87], [null, null, null]))), /experts/);
+});

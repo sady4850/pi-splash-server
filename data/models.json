@@ -12,6 +12,6 @@
     { "family": "Ternary-Bonsai-2-27B", "quant": "PQ2_0", "model": "prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0", "weightsGB": 7, "draft": "incoai/Qwen3.8-27B-DFlash2", "needs": "needs wired-limit sysctl" },
     { "family": "Qwen3.8-Flash-Next", "quant": "GSQ Q2_0", "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0", "weightsGB": 66.4, "draft": "incoai/Qwen3.8-Flash-Next-DFlash2",
       "flags": ["--weights", "auto", "--max-memory", "36G", "--ple-memory", "512M", "--state-format", "bf16", "--max-context", "128K"],
-      "needs": "64 GB+ Mac, experts streamed from SSD", "measured": "M1 Max 64 GB: code 85, prose 46 tok/s (report #9)" }
+      "needs": "64 GB+ Mac, experts streamed from SSD", "measured": "M1 Max 64 GB: prefill 441, code 87, prose 47 tok/s (report #12)" }
   ]
 }
