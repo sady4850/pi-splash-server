@@ -465,7 +465,7 @@ export default async function (pi: ExtensionAPI) {
       try {
         script = await fetchScript(scriptUrl(latest));
       } catch (e: any) {
-        return ctx.ui.notify(`Could not download the installer: ${e?.message ?? e}\nRun in a terminal instead: ${INSTALL["splash-m1"]}`, "error");
+        return ctx.ui.notify(`Could not download the installer: ${e?.message ?? e}\nRun in a terminal instead: curl -fsSL ${scriptUrl(latest)} | sh`, "error");
       }
       if (closed) return;
       const run = runScript(script, latest);

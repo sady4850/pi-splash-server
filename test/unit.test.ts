@@ -665,3 +665,25 @@ test("bench: streamed expert reads in status, report and compare", async () => {
   assert.match(benchCompare(a, b), /^ {2}experts GiB\/run {3}2\.34 {2}5\.70 {3}\+144% {3}worse$/m);
   assert.doesNotMatch(benchCompare(a, result(code([86, 85, 87], [null, null, null]))), /experts/);
 });
+
+test("install: installer fetch retries network errors and names the cause", async () => {
+  const { fetchScript } = await import("../src/install.ts");
+  const down = () => Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("connect"), { code: "UND_ERR_CONNECT_TIMEOUT" }) });
+  let calls = 0;
+  const flaky = (async () => {
+    if (++calls < 3) throw down();
+    return new Response("#!/bin/sh\necho ok\n");
+  }) as typeof fetch;
+  assert.equal(await fetchScript("https://x/install-m1.sh", 1000, 3, flaky, 0), "#!/bin/sh\necho ok\n");
+  assert.equal(calls, 3);
+
+  calls = 0;
+  const dead = (async () => { calls++; throw down(); }) as typeof fetch;
+  await assert.rejects(fetchScript("https://x/install-m1.sh", 1000, 3, dead, 0), /UND_ERR_CONNECT_TIMEOUT \(3 tries\)/);
+  assert.equal(calls, 3);
+
+  calls = 0;
+  const missing = (async () => { calls++; return new Response("no", { status: 404 }); }) as typeof fetch;
+  await assert.rejects(fetchScript("https://x/install-m1.sh", 1000, 3, missing, 0), /HTTP 404/);
+  assert.equal(calls, 1);
+});
