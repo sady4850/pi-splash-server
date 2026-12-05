@@ -51,10 +51,34 @@ export function versionOf(text: string): string | null {
   return /Splash\s+(\S+)/.exec(text)?.[1] ?? null;
 }
 
+function netReason(e: any, timeoutMs: number) {
+  if (e?.name === "TimeoutError") return `no answer in ${timeoutMs / 1000} s`;
+  return e?.cause?.code ?? e?.cause?.message ?? e?.message ?? String(e);
+}
+
+export async function fetchRetry(url: string, init: RequestInit = {}, timeoutMs = 20000, tries = 3, get: typeof fetch = fetch, pauseMs = 2000): Promise<Response> {
+  const reasons: string[] = [];
+  for (let i = 0; i < tries; i++) {
+    if (i) await new Promise((ok) => setTimeout(ok, pauseMs));
+    try {
+      return await get(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (e) {
+      reasons.push(netReason(e, timeoutMs));
+    }
+  }
+  throw new Error(`${[...new Set(reasons)].join(", ")} (${tries} ${tries === 1 ? "try" : "tries"})`);
+}
+
+export async function findLatestRelease(runtime: string, timeoutMs = 20000, tries = 3, get: typeof fetch = fetch, pauseMs = 2000): Promise<string> {
+  const r = await fetchRetry(`https://github.com/${RELEASES[runtime]}/releases/latest`, { redirect: "manual" }, timeoutMs, tries, get, pauseMs);
+  const tag = /\/releases\/tag\/([^/?#]+)/.exec(r.headers.get("location") ?? "")?.[1];
+  if (!tag) throw new Error(`HTTP ${r.status} without a release tag`);
+  return tag;
+}
+
 export async function latestRelease(runtime: string, timeoutMs = 5000): Promise<string | null> {
   try {
-    const r = await fetch(`https://github.com/${RELEASES[runtime]}/releases/latest`, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs) });
-    return /\/releases\/tag\/([^/?#]+)/.exec(r.headers.get("location") ?? "")?.[1] ?? null;
+    return await findLatestRelease(runtime, timeoutMs, 1);
   } catch {
     return null;
   }

@@ -2,7 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { accessSync, closeSync, constants, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, readlinkSync, readdirSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { alive, isSplash, RUNTIME_DIR, STATE_DIR, versionOf } from "./server.ts";
+import { alive, fetchRetry, isSplash, RUNTIME_DIR, STATE_DIR, versionOf } from "./server.ts";
 
 export const M1_REPO = "paperniuk/splash";
 export const INSTALL_LOG = join(STATE_DIR, "install.log");
@@ -192,23 +192,8 @@ export function failureOf(log: string): string | null {
   return lines.filter((l) => l.startsWith("splash-m1 install:")).pop()?.replace("splash-m1 install: ", "") ?? lines.pop() ?? null;
 }
 
-function netReason(e: any, timeoutMs: number) {
-  if (e?.name === "TimeoutError") return `no answer in ${timeoutMs / 1000} s`;
-  return e?.cause?.code ?? e?.cause?.message ?? e?.message ?? String(e);
-}
-
-export async function fetchScript(url: string, timeoutMs = 15000, tries = 3, get: typeof fetch = fetch, pauseMs = 2000): Promise<string> {
-  let r: Response | undefined;
-  const reasons: string[] = [];
-  for (let i = 0; i < tries && !r; i++) {
-    if (i) await new Promise((ok) => setTimeout(ok, pauseMs));
-    try {
-      r = await get(url, { signal: AbortSignal.timeout(timeoutMs) });
-    } catch (e) {
-      reasons.push(netReason(e, timeoutMs));
-    }
-  }
-  if (!r) throw new Error(`${[...new Set(reasons)].join(", ")} (${tries} tries)`);
+export async function fetchScript(url: string, timeoutMs = 20000, tries = 3, get: typeof fetch = fetch, pauseMs = 2000): Promise<string> {
+  const r = await fetchRetry(url, {}, timeoutMs, tries, get, pauseMs);
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   const text = await r.text();
   if (!text.startsWith("#!/bin/sh")) throw new Error(`${url} is not a shell script`);

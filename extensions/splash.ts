@@ -16,7 +16,7 @@ import {
   installing, launcherDirs, liveServers, neededBytes, readLog, releaseLock, resetLog, runScript, scriptUrl, takeLock, updateLock, type Lock,
 } from "../src/install.ts";
 import {
-  DEFAULT_PORT, STATE_DIR, describe, latestRelease, resolveLauncher, startingOwned, stopOwned, launcherVersion, logPath, probe, readRecord,
+  DEFAULT_PORT, STATE_DIR, describe, findLatestRelease, latestRelease, resolveLauncher, startingOwned, stopOwned, launcherVersion, logPath, probe, readRecord,
   type ServedModel, servesModel, start, startedByUs, stop, switchModel, versionOf, waitReady,
 } from "../src/server.ts";
 
@@ -413,7 +413,16 @@ export default async function (pi: ExtensionAPI) {
       ctx.ui.notify(`${l.name} ${installed ?? "?"} is installed (${l.path}). Newer release: /splash update`, "info");
       return;
     }
-    const latest = await latestRelease(runtime);
+    let latest: string | null = null;
+    let why = "";
+    try {
+      ctx.ui.setStatus("splash-install", "splash: asking GitHub for the latest release");
+      latest = await findLatestRelease(runtime);
+    } catch (e: any) {
+      why = e?.message ?? String(e);
+    } finally {
+      ctx.ui.setStatus("splash-install", undefined);
+    }
     if (l.path && latest && latest === installed) {
       ctx.ui.notify(`${l.name} ${installed} is the latest release.`, "info");
       return;
@@ -424,7 +433,7 @@ export default async function (pi: ExtensionAPI) {
     }
     const macos = macosWarning(runtime, detectMac().macos);
     if (macos) return ctx.ui.notify(macos, "error");
-    if (!latest) return ctx.ui.notify(`GitHub did not answer with the latest splash-m1 release. Try again, or run in a terminal:\n${INSTALL["splash-m1"]}`, "error");
+    if (!latest) return ctx.ui.notify(`GitHub did not answer with the latest splash-m1 release (${why}). Try again, or run in a terminal:\n${INSTALL["splash-m1"]}`, "error");
     if (refuseWhileServing(ctx, update)) return;
     if (!ctx.hasUI) {
       process.stderr.write(`splash-m1 ${latest}: run in a terminal: ${INSTALL["splash-m1"]}\n`);

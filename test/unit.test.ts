@@ -687,3 +687,19 @@ test("install: installer fetch retries network errors and names the cause", asyn
   await assert.rejects(fetchScript("https://x/install-m1.sh", 1000, 3, missing, 0), /HTTP 404/);
   assert.equal(calls, 1);
 });
+
+test("server: latest release lookup retries and reads the redirect tag", async () => {
+  const { findLatestRelease } = await import("../src/server.ts");
+  let calls = 0;
+  const flaky = (async (_url: any, init: any) => {
+    assert.equal(init.redirect, "manual");
+    if (++calls < 2) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+    return new Response(null, { status: 302, headers: { location: "https://github.com/paperniuk/splash/releases/tag/1.7.6-m1" } });
+  }) as typeof fetch;
+  assert.equal(await findLatestRelease("splash-m1", 1000, 3, flaky, 0), "1.7.6-m1");
+  assert.equal(calls, 2);
+  const dead = (async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } }); }) as typeof fetch;
+  await assert.rejects(findLatestRelease("splash-m1", 1000, 3, dead, 0), /ECONNRESET \(3 tries\)/);
+  const noTag = (async () => new Response("rate limited", { status: 429 })) as typeof fetch;
+  await assert.rejects(findLatestRelease("splash-m1", 1000, 3, noTag, 0), /HTTP 429 without a release tag/);
+});
