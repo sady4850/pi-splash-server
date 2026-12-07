@@ -125,7 +125,10 @@ Qwen3.8-27B, by memory:
 not yet). The table lives in `data/recommendations.json`. Reports from
 `/splash bench` on 16, 24 and 64 GB Macs are welcome.
 `/splash start` also offers Qwen3.8-Flash-Next GSQ Q2_0 for 64 GB Macs
-(66 GB download, experts streamed from SSD, [measured by a user on M1 Max](https://github.com/sady4850/pi-splash-server/issues?q=label%3Abench)).
+(66 GB download, experts streamed from SSD, [measured by a user on M1 Max](https://github.com/sady4850/pi-splash-server/issues?q=label%3Abench)),
+and Qwen4-35B-A3B UD-IQ4_XS for 32 GB Macs and up (32 GB download, 11 GB of it
+a table read from the SSD; on a 32 GB M1 Pro prefill 482, code 92, prose 48 tok/s
+with `--language-only --max-memory 24G`, which keeps every expert in memory).
 
 <details>
 <summary>Against plain mlx-lm: 2.6x decode, all ten Pi tasks in 329 s instead of 1,057 s</summary>

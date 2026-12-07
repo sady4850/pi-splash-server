@@ -36,7 +36,7 @@ test("start flags use the Mac's memory budget for catalog models", () => {
   assert.deepEqual(startFlags(mlx4, pick64, catalog), ["--language-only"]);
   assert.ok(pick64);
   assert.deepEqual(startFlags(pick64.model, pick64, catalog), []);
-  assert.deepEqual(startFlags("unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS", pick32, catalog), ["--language-only", "--max-memory", "21G"]);
+  assert.deepEqual(startFlags("org/unknown", pick32, catalog), ["--language-only", "--max-memory", "21G"]);
   assert.deepEqual(startFlags("org/unknown", pick64, catalog), ["--language-only"]);
 });
 
@@ -48,6 +48,14 @@ test("Flash-Next starts with its catalog flags on 32 and 64 GB Macs", () => {
     assert.deepEqual(startFlags(model, pick, catalog), [
       "--weights", "auto", "--max-memory", "36G", "--ple-memory", "512M", "--state-format", "bf16", "--max-context", "128K",
     ]);
+  }
+});
+
+test("Qwen4 starts with its catalog flags on 32 and 64 GB Macs", () => {
+  const catalog = loadCatalog();
+  for (const memoryGB of [32, 64]) {
+    const { pick } = recommend({ family: 1, memoryGB });
+    assert.deepEqual(startFlags("unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS", pick, catalog), ["--language-only", "--max-memory", "24G"]);
   }
 });
 
@@ -358,7 +366,7 @@ test("start completions: pick first, then nearest bigger, nearer smaller, other 
   assert.deepEqual(at32.map((i) => i.label), [
     "Qwen3.8-27B · GPTQ 4-bit", "Qwen3.8-27B · Q4_0", "Qwen3.8-27B · UD-Q4_K_M", "Qwen3.8-27B · UD-Q5_K_S",
     "Qwen3.8-27B · SLQ EAR98-Q5_K_S", "Qwen3.8-27B · MLX 4-bit", "Qwen3.8-27B · GSQ IQ3_S",
-    "Qwen3.8-Flash-Next · GSQ Q2_0", "Ternary-Bonsai-2-27B · PQ2_0",
+    "Qwen3.8-Flash-Next · GSQ Q2_0", "Qwen4-35B-A3B · UD-IQ4_XS", "Ternary-Bonsai-2-27B · PQ2_0",
   ]);
   for (const i of at32) assert.ok(i.label.length <= 30, i.label);
   assert.equal(at32[0].value, "start mlx-community/Qwen3.8-27B-GPTQ-4bit");
@@ -370,7 +378,9 @@ test("start completions: pick first, then nearest bigger, nearer smaller, other 
   assert.deepEqual(items(32, "gsq").map((i) => i.label), ["Qwen3.8-27B · GSQ IQ3_S", "Qwen3.8-Flash-Next · GSQ Q2_0"]);
   assert.equal(items(64, "flash-next")[0].description,
     "needs download · 66.4 GB · 64 GB+ Mac, experts streamed from SSD · M1 Max 64 GB: prefill 441, code 87, prose 47 tok/s (report #12)");
-  assert.deepEqual(items(32, "unsloth").length, 3);
+  assert.deepEqual(items(32, "unsloth").length, 4);
+  assert.equal(items(32, "qwen4")[0].description,
+    "needs download · 32.0 GB · 32 GB+ Mac, PLE table streamed from SSD · M1 Pro 32 GB: prefill 482, code 92, prose 48 tok/s");
   assert.deepEqual(items(32, "nothing"), []);
 });
 
