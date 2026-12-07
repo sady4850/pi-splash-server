@@ -36,7 +36,8 @@ test("start flags use the Mac's memory budget for catalog models", () => {
   assert.deepEqual(startFlags(mlx4, pick64, catalog), ["--language-only"]);
   assert.ok(pick64);
   assert.deepEqual(startFlags(pick64.model, pick64, catalog), []);
-  assert.deepEqual(startFlags("org/unknown", pick32, catalog), []);
+  assert.deepEqual(startFlags("unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS", pick32, catalog), ["--language-only", "--max-memory", "21G"]);
+  assert.deepEqual(startFlags("org/unknown", pick64, catalog), ["--language-only"]);
 });
 
 test("Flash-Next starts with its catalog flags on 32 and 64 GB Macs", () => {

@@ -63,9 +63,9 @@ using the bf16 closeness and decode speed measurements in
 [quants.md](https://github.com/paperniuk/splash/blob/m1/docs/quants.md). If
 Splash serves a different model, `/splash start <model>` asks before switching
 to it. The recommended model uses the flags in your Mac's row below. Other
-listed models use their own flags when specified. Otherwise they start with
-`--language-only` (no vision weights) and, if your
-row has `--max-memory`, with that budget too. Splash fits as much context as
+listed models use their own flags when specified. Any other model, listed or
+not, starts with `--language-only` (no vision weights) and, if your row has
+`--max-memory`, with that budget too. Splash fits as much context as
 the budget holds (about 90K tokens on a 32 GB M1 Pro with either MLX 4-bit
 model).
 
