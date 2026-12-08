@@ -380,7 +380,7 @@ test("start completions: pick first, then nearest bigger, nearer smaller, other 
     "needs download · 66.4 GB · 64 GB+ Mac, experts streamed from SSD · M1 Max 64 GB: prefill 441, code 87, prose 47 tok/s (report #12)");
   assert.deepEqual(items(32, "unsloth").length, 4);
   assert.equal(items(32, "qwen4")[0].description,
-    "needs download · 32.0 GB · 32 GB+ Mac, PLE table streamed from SSD · M1 Pro 32 GB: prefill 489, code 89, prose 49 tok/s (report #15)");
+    "needs download · 32.0 GB · 32 GB+ Mac, PLE table streamed from SSD · M1 Pro 32 GB: prefill 489, code 89, prose 49 tok/s (report #15); M1 Max 64 GB: prefill 946, code 143, prose 77 tok/s (report #16)");
   assert.deepEqual(items(32, "nothing"), []);
 });
 

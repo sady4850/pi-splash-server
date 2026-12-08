@@ -129,7 +129,9 @@ not yet). The table lives in `data/recommendations.json`. Reports from
 and Qwen4-35B-A3B UD-IQ4_XS for 32 GB Macs and up (32 GB download, 11 GB of it
 a table read from the SSD; on a 32 GB M1 Pro prefill 489, code 89, prose 49 tok/s
 with `--language-only --max-memory 24G`, which keeps every expert in memory,
-[report #15](https://github.com/sady4850/pi-splash-server/issues/15)).
+[report #15](https://github.com/sady4850/pi-splash-server/issues/15); the same flags
+on a 64 GB M1 Max give prefill 946, code 143, prose 77 tok/s,
+[report #16](https://github.com/sady4850/pi-splash-server/issues/16)).
 
 <details>
 <summary>Against plain mlx-lm: 2.6x decode, all ten Pi tasks in 329 s instead of 1,057 s</summary>
