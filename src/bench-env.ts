@@ -22,21 +22,29 @@ export function selectionPath(command: string): string | undefined {
   return args?.split(/(?:^|\s+)--/, 1)[0] || undefined;
 }
 
-export function readDraft(selection: string | undefined): { repo: string; revision: string | undefined } | null | undefined {
+function readSource(selection: string | undefined, key: "draft" | "target"): { repo: string; revision: string | undefined } | null | undefined {
   if (!selection) return undefined;
   try {
-    const draft = JSON.parse(readFileSync(join(selection, "model.json"), "utf8")).sources?.draft;
-    if (draft == null) return null;
-    if (typeof draft.repo !== "string") return undefined;
-    const cached = /models--([\w.-]+?)--([\w.-]+)\/snapshots\/([\w.-]+)\/?$/.exec(draft.repo);
+    const source = JSON.parse(readFileSync(join(selection, "model.json"), "utf8")).sources?.[key];
+    if (source == null) return null;
+    if (typeof source.repo !== "string") return undefined;
+    const cached = /models--([\w.-]+?)--([\w.-]+)\/snapshots\/([\w.-]+)\/?$/.exec(source.repo);
     if (cached && publicModel(`${cached[1]}/${cached[2]}`)) return { repo: `${cached[1]}/${cached[2]}`, revision: cached[3] };
-    const repo = publicModel(draft.repo);
-    if (!repo) return { repo: "local draft", revision: undefined };
-    const revision = typeof draft.revision === "string" && /^[\w-][\w.-]*$/.test(draft.revision) ? draft.revision : undefined;
+    const repo = publicModel(source.repo);
+    if (!repo) return { repo: `local ${key === "draft" ? "draft" : "model"}`, revision: undefined };
+    const revision = typeof source.revision === "string" && /^[\w-][\w.-]*$/.test(source.revision) ? source.revision : undefined;
     return { repo, revision };
   } catch {
     return undefined;
   }
+}
+
+export function readDraft(selection: string | undefined) {
+  return readSource(selection, "draft");
+}
+
+export function readModelRevision(selection: string | undefined): string | undefined {
+  return readSource(selection, "target")?.revision;
 }
 
 export function serverFlags(command: string): string | null {
@@ -90,6 +98,7 @@ export async function environment(port: number, launcher: { name: string; path: 
     thermalWarning: warning && !/^(0|none|normal|nominal)$/i.test(warning) ? warning : undefined,
     runtime: launcher.name, runtimeVersion: versionOf(version),
     draft: readDraft(selectionPath(command)),
+    modelRevision: readModelRevision(selectionPath(command)),
     model: publicModel(served.instanceModel) ?? publicModel(served.id) ?? "[local model]", context: served.context, flags: owned ? serverFlags(["serve", ...owned].join(" ")) : serverFlags(command),
     flagsSource: owned ? "start" : "server process",
   };

@@ -126,7 +126,7 @@ export function benchReport(result: BenchResult): string {
   const header: [string, string][] = [
     ["Mac:", mac.join(", ")],
     ["Runtime:", `${env.runtime} ${env.runtimeVersion ?? "unknown version"}`],
-    ["Model:", `${env.model}, ${contextLabel(env.context)} context`],
+    ["Model:", `${env.model}${env.modelRevision ? ` @${env.modelRevision.slice(0, 7)}` : ""}, ${contextLabel(env.context)} context`],
   ];
   if (env.draft !== undefined) header.push(["Draft:", draftLabel(env.draft, 7)]);
   header.push([env.flagsSource === "start" ? "Flags:" : "Server process flags:", env.flags === null ? "unavailable" : env.flags || "(none)"]);
@@ -193,6 +193,7 @@ function changes(a: BenchResult, b: BenchResult) {
     ["thermal warning", e => e.thermalWarning ?? "none"],
   ];
   if (x.draft !== undefined && y.draft !== undefined) fields.push(["draft", e => draftLabel(e.draft)]);
+  if (x.modelRevision && y.modelRevision) fields.push(["model revision", e => e.modelRevision]);
   const diff = fields.flatMap(([name, get]) => get(x) === get(y) ? [] : [`${name} ${get(x) || "(none)"} -> ${get(y) || "(none)"}`]);
   if (a.benchVersion !== b.benchVersion) diff.push(`bench v${a.benchVersion} -> v${b.benchVersion} (different tests and order)`);
   const long = (r: BenchResult) => runsOf(r, "prefill 32K").length > 0;

@@ -91,7 +91,10 @@ heavy apps, plug in, and allow about 4 minutes, or longer with `--long` for a
 Decode with a draft model shows as `38.5 tok/s = 17.6 cycles/s × 2.19
 tok/cycle`: how many verify cycles the engine runs per second, times how many
 tokens each cycle yields. The first moves with the engine, the second with how
-well the draft guesses. The last test repeats the 1K prefill; if it runs 5% or
+well the draft guesses. Each decode test is one prompt, and at temperature 0 Splash does not
+always repeat its text between server starts, so tok/cycle on one prompt can move by about
+5% with no change in the engine; compare versions on many prompts before reading a small
+change in it as real. The last test repeats the 1K prefill; if it runs 5% or
 more slower than at the start, the report says the Mac may be throttling.
 
 When the model's experts stream from the SSD (a MoE larger than memory, or
@@ -128,10 +131,13 @@ not yet). The table lives in `data/recommendations.json`. Reports from
 (66 GB download, experts streamed from SSD, [measured by a user on M1 Max](https://github.com/sady4850/pi-splash-server/issues?q=label%3Abench)),
 and Qwen4-35B-A3B UD-IQ4_XS for 32 GB Macs and up (32 GB download, 11 GB of it
 a table read from the SSD; on a 32 GB M1 Pro prefill 489, code 89, prose 49 tok/s
-with `--language-only --max-memory 24G`, which keeps every expert in memory,
-[report #15](https://github.com/sady4850/pi-splash-server/issues/15); the same flags
+with `--language-only --max-memory 24G --max-context 715936`, which keeps every expert
+in memory, [report #15](https://github.com/sady4850/pi-splash-server/issues/15); the same flags
 on a 64 GB M1 Max give prefill 946, code 143, prose 77 tok/s,
-[report #16](https://github.com/sady4850/pi-splash-server/issues/16)).
+[report #16](https://github.com/sady4850/pi-splash-server/issues/16)). The context is pinned
+because splash-m1 1.7.8 raised the default to 1024K: its larger cache reserve pushed part of the
+experts out of the 24G budget, and prefill and prose decode lost 4-8% to SSD reads. With the pin,
+1.7.8 runs as fast as 1.7.7 ([report #17](https://github.com/sady4850/pi-splash-server/issues/17)).
 
 <details>
 <summary>Against plain mlx-lm: 2.6x decode, all ten Pi tasks in 329 s instead of 1,057 s</summary>

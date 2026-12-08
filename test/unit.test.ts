@@ -55,7 +55,7 @@ test("Qwen4 starts with its catalog flags on 32 and 64 GB Macs", () => {
   const catalog = loadCatalog();
   for (const memoryGB of [32, 64]) {
     const { pick } = recommend({ family: 1, memoryGB });
-    assert.deepEqual(startFlags("unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS", pick, catalog), ["--language-only", "--max-memory", "24G"]);
+    assert.deepEqual(startFlags("unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS", pick, catalog), ["--language-only", "--max-memory", "24G", "--max-context", "715936"]);
   }
 });
 
@@ -291,6 +291,25 @@ test("bench reads public draft metadata from the selection", async t => {
   assert.equal(readDraft(dir), undefined);
 });
 
+test("bench reads the model revision from the selection", async t => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { readModelRevision } = await import("../src/bench-env.ts");
+  const dir = mkdtempSync(join(tmpdir(), "bench target-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "model.json");
+  assert.equal(readModelRevision(undefined), undefined);
+  writeFileSync(file, JSON.stringify({ sources: { target: { repo: "unsloth/Qwen4-35B-A3B-GGUF", revision: "85a51187d937d87d799be9a10fa30732ee31432c" } } }));
+  assert.equal(readModelRevision(dir), "85a51187d937d87d799be9a10fa30732ee31432c");
+  writeFileSync(file, JSON.stringify({ sources: { target: { repo: "/Users/x/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c" } } }));
+  assert.equal(readModelRevision(dir), "252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c");
+  writeFileSync(file, JSON.stringify({ sources: { target: { repo: dir, revision: "abc" } } }));
+  assert.equal(readModelRevision(dir), undefined);
+  writeFileSync(file, JSON.stringify({ sources: {} }));
+  assert.equal(readModelRevision(dir), undefined);
+});
+
 test("bench report names the draft and compares known selections", async () => {
   const { benchReport, benchCompare } = await import("../src/bench-report.ts");
   const result = (draft?: { repo: string; revision: string } | null) => ({ startedAt: "", requests: [], before: {}, after: {},
@@ -304,6 +323,12 @@ test("bench report names the draft and compares known selections", async () => {
   assert.doesNotMatch(benchCompare(result(draft), result({ ...draft })), /Changed:/);
   assert.doesNotMatch(benchCompare(result(draft), result()), /Changed:/);
   assert.doesNotMatch(benchCompare(result(), result(null)), /Changed:/);
+  const revised = (modelRevision?: string) => ({ startedAt: "", requests: [], before: {}, after: {},
+    environment: { model: "org/m", context: 1024, flagsSource: "start", modelRevision } } as any);
+  assert.match(benchReport(revised("85a51187d937d87d799be9a10fa30732ee31432c")), /^Model:   org\/m @85a5118, 1K context$/m);
+  assert.match(benchReport(revised()), /^Model:   org\/m, 1K context$/m);
+  assert.match(benchCompare(revised("85a5118aaaa"), revised("252c8a4bbbb")), /Changed: model revision 85a5118aaaa -> 252c8a4bbbb/);
+  assert.doesNotMatch(benchCompare(revised("85a5118aaaa"), revised()), /model revision/);
 });
 
 test("bench report aligns one line per test", async () => {
