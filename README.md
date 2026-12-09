@@ -110,7 +110,8 @@ To share the result, run `/splash bench share`. It opens a
 [bench report issue](https://github.com/sady4850/pi-splash-server/issues/new?template=bench.yml)
 with the report filled in; nothing is sent until you press Submit. The report
 has the chip, memory, macOS, runtime, model, server flags (paths and keys
-removed) and the numbers.
+removed) and the numbers. Posted reports are collected by Mac and model in
+[RESULTS.md](RESULTS.md), which updates on its own.
 
 ## What it picks
 
@@ -128,7 +129,7 @@ Qwen3.8-27B, by memory:
 not yet). The table lives in `data/recommendations.json`. Reports from
 `/splash bench` on 16, 24 and 64 GB Macs are welcome.
 `/splash start` also offers Qwen3.8-Flash-Next GSQ Q2_0 for 64 GB Macs
-(66 GB download, experts streamed from SSD, [measured by a user on M1 Max](https://github.com/sady4850/pi-splash-server/issues?q=label%3Abench)),
+(66 GB download, experts streamed from SSD, [measured by a user on M1 Max](RESULTS.md)),
 and Qwen4-35B-A3B UD-IQ4_XS for 32 GB Macs and up (32 GB download, 11 GB of it
 a table read from the SSD; on a 32 GB M1 Pro prefill 489, code 89, prose 49 tok/s
 with `--language-only --max-memory 24G --max-context 715936`, which keeps every expert

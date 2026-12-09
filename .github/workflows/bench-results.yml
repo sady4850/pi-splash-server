@@ -1,0 +1,41 @@
+name: Bench results
+
+on:
+  issues:
+    types: [opened, edited, closed, reopened, deleted, labeled, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: read
+
+concurrency:
+  group: bench-results
+  cancel-in-progress: false
+
+jobs:
+  results:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.issue.title, 'Bench:') || contains(github.event.issue.labels.*.name, 'bench')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          fields=number,title,url,createdAt,body,author,labels
+          gh issue list --repo "$REPO" --label bench --state all --limit 1000 --json "$fields" > "$RUNNER_TEMP/labeled.json"
+          gh issue list --repo "$REPO" --search "Bench: in:title" --state all --limit 1000 --json "$fields" > "$RUNNER_TEMP/titled.json"
+          jq -s 'add | unique_by(.number)' "$RUNNER_TEMP/labeled.json" "$RUNNER_TEMP/titled.json" > "$RUNNER_TEMP/issues.json"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+      - run: node tools/bench-results.ts "$RUNNER_TEMP/issues.json" > RESULTS.md
+      - run: |
+          git diff --quiet -- RESULTS.md && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add RESULTS.md
+          git commit -m "Bench results"
+          git pull --rebase
+          git push
