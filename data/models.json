@@ -15,7 +15,7 @@
     { "family": "Qwen3.8-Flash-Next", "quant": "GSQ Q2_0", "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0", "weightsGB": 66.4, "draft": "incoai/Qwen3.8-Flash-Next-DFlash2",
       "flags": ["--weights", "auto", "--max-memory", "36G", "--ple-memory", "512M", "--state-format", "bf16", "--max-context", "128K"],
       "needs": "64 GB+ Mac, experts streamed from SSD", "measured": "M1 Max 64 GB: prefill 441, code 87, prose 47 tok/s (report #12)" },
-    { "family": "Qwen4-35B-A3B", "quant": "UD-IQ4_XS", "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS", "weightsGB": 32.0, "draft": "RadixArk/Qwen4-35B-A3B-Dflash2",
+    { "family": "Qwen4-35B-A3B", "quant": "UD-IQ4_XS", "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS", "weightsGB": 32.0, "draft": "incoai/Qwen4-35B-A3B-DFlash2",
       "flags": ["--language-only", "--max-memory", "24G", "--max-context", "715936"],
       "needs": "32 GB+ Mac, PLE table streamed from SSD", "measured": "M1 Pro 32 GB: prefill 489, code 89, prose 49 tok/s (report #15); M1 Max 64 GB: prefill 946, code 143, prose 77 tok/s (report #16)" }
   ]
