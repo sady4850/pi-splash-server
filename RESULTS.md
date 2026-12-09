@@ -14,7 +14,7 @@ Different macOS versions, server flags and bench versions are not the same test:
 | Mac | Runtime | Context | Prefill 1K | Prefill 8K | Decode code | Decode prose | Notes | Report |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
 | M1 Max, 32-core GPU, 64 GB | splash-m1 1.7.7-m1 | 715,936 | 946.2 | 873.6 | 143.1 = 24.6 × 5.82 | 76.9 = 25.9 × 2.97 |  | [#16](https://github.com/sady4850/pi-splash-server/issues/16) by enryold, bench v5 |
-| M1 Pro, 16-core GPU, 32 GB | splash-m1 1.7.8-m1 | 715,936 | 480.7 | 442.8 | 85.7 = 14.8 × 5.80 | 46.1 = 17.0 × 2.71 |  | [#17](https://github.com/sady4850/pi-splash-server/issues/17) by sady4850, bench v5 |
+| M1 Pro, 16-core GPU, 32 GB | splash-m1 1.7.8-m1 | 715,936 | 486.5 | 428.2 | 93.3 = 15.3 × 6.10 | 46.1 = 16.8 × 2.75 |  | [#18](https://github.com/sady4850/pi-splash-server/issues/18) by sady4850, bench v5 |
 
 <details><summary>Earlier runtime versions (1)</summary>
 
