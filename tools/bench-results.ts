@@ -63,7 +63,7 @@ export function parseReport(issue: Issue): Report | null {
   const header = report.match(/^pi-splash-server [\d.]+, bench v(\d+)$/m);
   const mac = line(report, "Mac")?.match(/^(Apple M\d(?: Pro| Max| Ultra)?), (\d+)-core GPU, (\d+) GB, macOS [\d.]+, (on AC|on battery)(, Low Power Mode (?:on|off))?$/);
   const runtime = line(report, "Runtime")?.match(/^(splash(?:-m1)? [\w.-]+)$/);
-  const model = line(report, "Model")?.match(/^([\w.@/:-]+?)(?:, ([\d,]+K?) context)?$/);
+  const model = line(report, "Model")?.match(/^([\w.@/:-]+?)(?: @[0-9a-f]{7,40})?(?:, ([\d,]+K?) context)?$/);
   if (!header || !mac || !runtime || !model) return null;
   return {
     issue: issue.number,

@@ -49,6 +49,9 @@ test("bench results parse v5 and v1 reports", () => {
   assert.equal(r5?.context, "715,936");
   assert.deepEqual(r5?.code, { tokS: 85.7, cyclesS: 14.8, tokCycle: 5.8, draft: null });
   assert.equal(r5?.battery, false);
+  const pinned = parseReport(issue(3, v5("splash-m1 1.7.8-m1", "93.3").replace("UD-IQ4_XS, 715,936", "UD-IQ4_XS @85a5118, 715,936")));
+  assert.equal(pinned?.model, "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS");
+  assert.equal(pinned?.context, "715,936");
   const r1 = parseReport(issue(2, v1));
   assert.equal(r1?.bench, 1);
   assert.equal(r1?.battery, true);
