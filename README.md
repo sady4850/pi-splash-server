@@ -36,6 +36,9 @@ warms up and checks its Neural Engine split before it says ready, then wins
 from the first task on. The draft model is a large part of the decode gap and
 exists only on the Splash side.
 
+Other engines on the same Mac, with Qwen4-35B-A3B and one harness:
+[mac-engine-bench](https://github.com/sady4850/mac-engine-bench).
+
 </details>
 
 ## Requirements
