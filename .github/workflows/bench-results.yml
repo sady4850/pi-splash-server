@@ -7,7 +7,7 @@ on:
 
 permissions:
   contents: write
-  issues: read
+  issues: write
 
 concurrency:
   group: bench-results
@@ -39,3 +39,12 @@ jobs:
           git commit -m "Bench results"
           git pull --rebase
           git push
+      - if: github.event_name == 'issues' && github.event.issue.state == 'open' && contains(fromJSON('["opened", "edited", "labeled"]'), github.event.action)
+        run: |
+          grep -q "/issues/$NUMBER)" RESULTS.md || exit 0
+          gh issue close "$NUMBER" --repo "$REPO" --reason completed \
+            --comment "Added to [RESULTS.md](https://github.com/$REPO/blob/main/RESULTS.md). Thanks for the report!"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
