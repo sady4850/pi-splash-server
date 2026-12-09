@@ -115,7 +115,7 @@ removed) and the numbers. Posted reports are collected by Mac and model in
 
 ## What it picks
 
-Qwen3.8-27B, by memory:
+`/splash start` with no model starts Qwen3.8-27B, the file chosen by memory:
 
 | Memory | Model | Flags |
 | --- | --- | --- |
@@ -128,17 +128,21 @@ Qwen3.8-27B, by memory:
 `/splash doctor` shows the evidence for each pick (measured on which Mac, or
 not yet). The table lives in `data/recommendations.json`. Reports from
 `/splash bench` on 16, 24 and 64 GB Macs are welcome.
-`/splash start` also offers Qwen3.8-Flash-Next GSQ Q2_0 for 64 GB Macs
-(66 GB download, experts streamed from SSD, [measured by a user on M1 Max](RESULTS.md)),
-and Qwen4-35B-A3B UD-IQ4_XS for 32 GB Macs and up (32 GB download, 11 GB of it
-a table read from the SSD; on a 32 GB M1 Pro prefill 489, code 89, prose 49 tok/s
-with `--language-only --max-memory 24G --max-context 715936`, which keeps every expert
-in memory, [report #15](https://github.com/sady4850/pi-splash-server/issues/15); the same flags
-on a 64 GB M1 Max give prefill 946, code 143, prose 77 tok/s,
-[report #16](https://github.com/sady4850/pi-splash-server/issues/16)). The context is pinned
-because splash-m1 1.7.8 raised the default to 1024K: its larger cache reserve pushed part of the
-experts out of the 24G budget, and prefill and prose decode lost 4-8% to SSD reads. With the pin,
-1.7.8 runs as fast as 1.7.7 ([report #17](https://github.com/sady4850/pi-splash-server/issues/17)).
+
+`/splash start` also offers two MoE models, with their flags filled in:
+
+| Model | Mac | Flags | Measured (prefill 1K / decode code / prose, tok/s) |
+| --- | --- | --- | --- |
+| `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS` | 32 GB+ | `--language-only --max-memory 24G --max-context 715936` | M1 Pro 32 GB: 487 / 93 / 46; M1 Max 64 GB: 946 / 143 / 77 |
+| `ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0` | 64 GB+ | `--weights auto --max-memory 36G --ple-memory 512M --state-format bf16 --max-context 128K` | M1 Max 64 GB: 448 / 87 / 47 |
+
+Every report, by Mac and runtime version: [RESULTS.md](RESULTS.md).
+
+- Qwen4-35B-A3B is a 32 GB download, 11 GB of it a table read from the SSD. At
+  24G every expert stays in memory. The context is pinned because splash-m1
+  1.7.8 raised the default to 1024K, and its larger cache reserve pushed part of
+  the experts out of the 24G budget (prefill and prose decode 4-8% slower).
+- Flash-Next is a 66 GB download; its experts stream from the SSD.
 
 <details>
 <summary>Against plain mlx-lm: 2.6x decode, all ten Pi tasks in 329 s instead of 1,057 s</summary>
